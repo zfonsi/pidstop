@@ -95,7 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 }
             }
             if args.contains("--kill-confirm") {
-                store.killRequest = KillRequest(title: "Kill “pnpm dev”?", detail: "4 processes · :3000 :6379 :8000 :9000") {}
+                store.killRequest = KillRequest(title: "Kill “pnpm dev”?", detail: "3 processes · :3000 :5432 :6379") {}
             }
             if let i = args.firstIndex(of: "--sort"), i + 1 < args.count, let mode = GroupSort(rawValue: args[i + 1]) {
                 store.groupSort = mode

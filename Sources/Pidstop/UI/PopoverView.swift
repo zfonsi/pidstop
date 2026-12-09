@@ -71,8 +71,7 @@ struct MainPane: View {
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
                     .fill(LinearGradient(colors: [Color(red: 1, green: 0.63, blue: 0.27), Color(red: 0.91, green: 0.2, blue: 0.18)],
                                          startPoint: .topLeading, endPoint: .bottomTrailing))
-                Image(systemName: "stopwatch")
-                    .font(.system(size: 12, weight: .bold))
+                StopwatchMark(height: 17)
                     .foregroundStyle(.white)
             }
             .frame(width: 24, height: 24)

@@ -1,4 +1,19 @@
 import AppKit
+import SwiftUI
+
+/// The hand-drawn stopwatch as a SwiftUI view (popover logo, "restarted by Pidstop" badge).
+/// Tinted with `foregroundStyle` like an SF Symbol.
+struct StopwatchMark: View {
+    var height: CGFloat
+
+    var body: some View {
+        Image(nsImage: MenuBarIcon.make())
+            .renderingMode(.template)
+            .resizable()
+            .aspectRatio(16.0 / 18.0, contentMode: .fit)
+            .frame(height: height)
+    }
+}
 
 /// The stopwatch in the menu bar, drawn by hand instead of using an SF Symbol so the
 /// app's "logo" is entirely our own. Same geometry as the app icon (scripts/make-icon.swift),

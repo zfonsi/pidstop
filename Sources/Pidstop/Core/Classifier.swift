@@ -110,7 +110,7 @@ enum Classifier {
     private static let runtimes: Set<String> = ["node", "bun", "deno", "python", "python3", "Python", "ruby", "php", "java", "perl"]
     private static let packageRunners = ["pnpm", "npm", "npx", "yarn", "pnpx", "bunx", "corepack"]
 
-    /// Human friendly short command, e.g. "pnpm dev", "vite --host", "serve.mjs 8101".
+    /// Human friendly short command, e.g. "pnpm dev", "vite --host", "server.js 8080".
     static func label(for p: ProcInfo) -> String {
         guard !p.argv.isEmpty else { return p.name.isEmpty ? "PID \(p.pid)" : p.name }
         var exe = baseName(p.argv[0])

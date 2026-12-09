@@ -6,7 +6,7 @@ A pit stop for your PIDs: look in, clean up, restart, keep going.
 ![Pidstop in the menu bar](docs/popover.png)
 
 Pidstop finds every running dev server, watcher, database and tunnel, folds them into process trees
-(e.g. `pnpm dev` → vite + API + redis + mongo + minio = **one** entry with all its ports) and groups them
+(e.g. `pnpm dev` → next + postgres + redis = **one** entry with all its ports) and groups them
 by **git repo or worktree**, branch included.
 
 - 🔍 Ports, folder, worktree/branch, uptime, RAM, CPU, and who started it (iTerm, VS Code terminal, Claude Code …)

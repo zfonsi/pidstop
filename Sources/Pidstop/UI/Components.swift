@@ -249,16 +249,21 @@ struct LauncherBadge: View {
         case .app(let n):
             quiet(n, "app")
         case .pidstop:
-            quiet("Pidstop", "stopwatch", tint: .green)
+            quiet("Pidstop", nil, tint: .green)
                 .help("Restarted by Pidstop – output goes to a log file")
         case .gitHook:
             quiet("git", "arrow.triangle.branch")
         }
     }
 
-    private func quiet(_ text: String, _ symbol: String, tint: Color? = nil) -> some View {
+    /// `symbol: nil` shows Pidstop's own stopwatch instead of an SF Symbol.
+    private func quiet(_ text: String, _ symbol: String?, tint: Color? = nil) -> some View {
         HStack(spacing: 3) {
-            Image(systemName: symbol).font(.system(size: 8.5, weight: .semibold))
+            if let symbol {
+                Image(systemName: symbol).font(.system(size: 8.5, weight: .semibold))
+            } else {
+                StopwatchMark(height: 10.5)
+            }
             Text(text).font(.system(size: 10.5, weight: .medium)).lineLimit(1)
         }
         .foregroundStyle(tint ?? Color.secondary)
