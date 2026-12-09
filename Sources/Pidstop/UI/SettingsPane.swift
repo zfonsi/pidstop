@@ -23,6 +23,11 @@ struct SettingsPane: View {
                     section("Open with") {
                         appPicker(title: "Editor", selection: $store.editorBundleID, apps: AppCatalog.installedEditors)
                         appPicker(title: "Terminal", selection: $store.terminalBundleID, apps: AppCatalog.installedTerminals)
+                        if let terminal = AppCatalog.entry(for: store.terminalBundleID), !terminal.runsScripts {
+                            Text("\(terminal.name) can't run commands for other apps – restarts and output open in Terminal.")
+                                .font(.caption).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
 
                     section("Keyboard shortcut") {

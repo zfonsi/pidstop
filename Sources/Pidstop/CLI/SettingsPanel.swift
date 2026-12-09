@@ -186,7 +186,9 @@ struct SettingsPanel {
         case .editor:
             return ("Editor", AppCatalog.name(for: Settings.editorBundleID), .fg(255, bold: true), "for e and code .")
         case .terminal:
-            return ("Terminal", AppCatalog.name(for: Settings.terminalBundleID), .fg(255, bold: true), "for t, R and logs")
+            let runsScripts = AppCatalog.entry(for: Settings.terminalBundleID)?.runsScripts ?? true
+            return ("Terminal", AppCatalog.name(for: Settings.terminalBundleID), .fg(255, bold: true),
+                    runsScripts ? "for t, R and logs" : "for t (R and logs use Terminal)")
         case .sort:
             return ("Sort order", Settings.groupSort.title, .fg(255, bold: true), "same as s in the list")
         case .others:

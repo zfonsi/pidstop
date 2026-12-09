@@ -9,7 +9,7 @@ enum Classifier {
     /// Never shown as dev processes themselves (but their children may be).
     static let neverDev: Set<String> = [
         "claude", "codex", "gemini", "opencode", "cursor-agent", "aider", "amp",
-        "tmux", "screen", "zellij", "vim", "nvim", "vi", "emacs", "nano", "less", "more", "man",
+        "tmux", "screen", "zellij", "vim", "nvim", "vi", "hx", "emacs", "nano", "less", "more", "man",
         "top", "htop", "btop", "sudo", "caffeinate", "git", "ssh-agent", "gpg-agent", "mosh-client",
         "watch", "Pidstop", "script",
     ]
@@ -22,17 +22,20 @@ enum Classifier {
         "opencode": "opencode", "cursor-agent": "Cursor Agent", "aider": "aider", "amp": "Amp",
     ]
 
+    /// Fallback by app name for launchers that aren't in `AppCatalog` (which matches by bundle id).
     static let terminalApps: [String: String] = [
         "Terminal": "Terminal", "iTerm": "iTerm", "iTerm2": "iTerm", "Ghostty": "Ghostty",
         "Warp": "Warp", "WezTerm": "WezTerm", "Alacritty": "Alacritty", "kitty": "kitty",
-        "Hyper": "Hyper", "Tabby": "Tabby",
+        "Hyper": "Hyper", "Tabby": "Tabby", "Rio": "Rio", "Wave": "Wave",
     ]
 
     static let editorApps: [String: String] = [
         "Visual Studio Code": "VS Code", "Visual Studio Code - Insiders": "VS Code Insiders",
         "Cursor": "Cursor", "Zed": "Zed", "Windsurf": "Windsurf", "Sublime Text": "Sublime Text",
         "WebStorm": "WebStorm", "IntelliJ IDEA": "IntelliJ", "Nova": "Nova", "Xcode": "Xcode",
-        "Android Studio": "Android Studio",
+        "Android Studio": "Android Studio", "VSCodium": "VSCodium", "Trae": "Trae", "Kiro": "Kiro",
+        "Void": "Void", "Positron": "Positron", "Antigravity": "Antigravity", "BBEdit": "BBEdit",
+        "TextMate": "TextMate", "MacVim": "MacVim", "Emacs": "Emacs",
     ]
 
     // MARK: Basic predicates

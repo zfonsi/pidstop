@@ -221,9 +221,42 @@ enum ProcessActions {
         let url = Paths.run.appendingPathComponent("\(Paths.slug(name))-\(Paths.timestamp()).command")
         try script.write(to: url, atomically: true, encoding: .utf8)
         chmod(url.path, 0o755)
-        // .command files run reliably in Terminal and iTerm; other terminals fall back to Terminal.
-        let runner = ["com.googlecode.iterm2", "com.apple.Terminal"].contains(terminalBundleID) ? terminalBundleID : "com.apple.Terminal"
-        try open([url], withBundleID: runner)
+        let entry = AppCatalog.entry(for: terminalBundleID)
+        switch entry?.launch {
+        case .ghostty?:
+            try launchNewInstance(terminalBundleID, arguments: ["-e", url.path])
+        case .arguments(_, let scriptArgs)?:
+            try launchNewInstance(terminalBundleID, arguments: fill(scriptArgs, dir: NSHomeDirectory(), script: url.path))
+        case .document? where entry?.bundleID == "com.googlecode.iterm2":
+            try open([url], withBundleID: terminalBundleID)
+        default:
+            // Terminal runs .command files; so do Warp users, because Warp takes no commands from other apps.
+            try open([url], withBundleID: "com.apple.Terminal")
+        }
+    }
+
+    /// `warp://action/new_window?path=/some%20folder` – Warp's documented URI scheme.
+    static func warpURL(scheme: String, folder: String) -> URL? {
+        var allowed = CharacterSet.urlQueryAllowed
+        allowed.remove(charactersIn: "+&=")
+        guard let encoded = folder.addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
+        return URL(string: "\(scheme)://action/new_window?path=\(encoded)")
+    }
+
+    static func fill(_ args: [String], dir: String, script: String) -> [String] {
+        args.map { $0.replacingOccurrences(of: "{dir}", with: dir).replacingOccurrences(of: "{script}", with: script) }
+    }
+
+    /// Like `open -na App --args …`: terminals that take a folder or command as launch arguments.
+    private static func launchNewInstance(_ bundleID: String, arguments: [String]) throws {
+        guard let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
+            throw ActionError.appNotFound(AppCatalog.name(for: bundleID))
+        }
+        let config = NSWorkspace.OpenConfiguration()
+        config.activates = true
+        config.createsNewApplicationInstance = true
+        config.arguments = arguments
+        NSWorkspace.shared.openApplication(at: appURL, configuration: config, completionHandler: nil)
     }
 
     private static let blockedEnvPrefixes = [
@@ -254,11 +287,28 @@ enum ProcessActions {
     }
 
     static func openInEditor(_ path: String, bundleID: String) throws {
+        if case .inTerminal(let executable)? = AppCatalog.entry(for: bundleID)?.launch {
+            // Login shell so the editor's plugins and language servers find the usual PATH; a shell stays open afterwards.
+            let inner = "\(shellQuote(executable)) .; exec \"${SHELL:-/bin/zsh}\" -l"
+            let script = "#!/bin/zsh\ncd \(shellQuote(path)) || exit 1\nexec \"${SHELL:-/bin/zsh}\" -l -c \(shellQuote(inner))\n"
+            try runInTerminal(script: script, name: AppCatalog.name(for: bundleID), terminalBundleID: Settings.terminalBundleID)
+            return
+        }
         try open([URL(fileURLWithPath: path, isDirectory: true)], withBundleID: bundleID)
     }
 
     static func openInTerminal(_ path: String, bundleID: String) throws {
-        try open([URL(fileURLWithPath: path, isDirectory: true)], withBundleID: bundleID)
+        switch AppCatalog.entry(for: bundleID)?.launch {
+        case .warp(let scheme)?:
+            guard AppCatalog.isInstalled(bundleID), let url = warpURL(scheme: scheme, folder: path) else {
+                throw ActionError.appNotFound(AppCatalog.name(for: bundleID))
+            }
+            NSWorkspace.shared.open(url)
+        case .arguments(let folderArgs, _)?:
+            try launchNewInstance(bundleID, arguments: fill(folderArgs, dir: path, script: ""))
+        default:
+            try open([URL(fileURLWithPath: path, isDirectory: true)], withBundleID: bundleID)
+        }
     }
 
     static func revealInFinder(_ path: String) {

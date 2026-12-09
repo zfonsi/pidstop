@@ -1,51 +1,6 @@
 import AppKit
 import Foundation
 
-/// Known editors / terminals, detected by bundle id.
-enum AppCatalog {
-    struct Entry: Identifiable, Hashable {
-        let bundleID: String
-        let name: String
-        let cliKey: String
-        var id: String { bundleID }
-    }
-
-    static let editors: [Entry] = [
-        .init(bundleID: "com.microsoft.VSCode", name: "VS Code", cliKey: "code"),
-        .init(bundleID: "com.todesktop.230313mzl4w4u92", name: "Cursor", cliKey: "cursor"),
-        .init(bundleID: "dev.zed.Zed", name: "Zed", cliKey: "zed"),
-        .init(bundleID: "com.exafunction.windsurf", name: "Windsurf", cliKey: "windsurf"),
-        .init(bundleID: "com.microsoft.VSCodeInsiders", name: "VS Code Insiders", cliKey: "code-insiders"),
-        .init(bundleID: "com.sublimetext.4", name: "Sublime Text", cliKey: "subl"),
-        .init(bundleID: "com.jetbrains.WebStorm", name: "WebStorm", cliKey: "webstorm"),
-        .init(bundleID: "com.apple.dt.Xcode", name: "Xcode", cliKey: "xcode"),
-    ]
-
-    static let terminals: [Entry] = [
-        .init(bundleID: "com.googlecode.iterm2", name: "iTerm", cliKey: "iterm"),
-        .init(bundleID: "com.apple.Terminal", name: "Terminal", cliKey: "terminal"),
-        .init(bundleID: "com.mitchellh.ghostty", name: "Ghostty", cliKey: "ghostty"),
-        .init(bundleID: "dev.warp.Warp-Stable", name: "Warp", cliKey: "warp"),
-        .init(bundleID: "com.github.wez.wezterm", name: "WezTerm", cliKey: "wezterm"),
-    ]
-
-    static func isInstalled(_ bundleID: String) -> Bool {
-        NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) != nil
-    }
-
-    static var installedEditors: [Entry] { editors.filter { isInstalled($0.bundleID) } }
-    static var installedTerminals: [Entry] { terminals.filter { isInstalled($0.bundleID) } }
-
-    static func name(for bundleID: String) -> String {
-        (editors + terminals).first { $0.bundleID == bundleID }?.name ?? bundleID
-    }
-
-    static func icon(for bundleID: String) -> NSImage? {
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return nil }
-        return NSWorkspace.shared.icon(forFile: url.path)
-    }
-}
-
 /// Preferences shared by the menu bar app and the `pid` CLI.
 enum Settings {
     static let suiteName = "dev.pidstop.menubar"

@@ -203,6 +203,11 @@ final class ProcessScanner: @unchecked Sendable {
             }
             if ["tmux", "screen", "zellij"].contains(p.name) { return .terminal(p.name) }
             if let app = Classifier.appBundle(of: p.exePath) {
+                switch AppCatalog.role(ofAppAt: app.path) {
+                case (.terminal, let name)?: return .terminal(name)
+                case (.editor, let name)?: return interactive ? .editorTerminal(name) : .editor(name)
+                case nil: break
+                }
                 if let t = Classifier.terminalApps[app.name] { return .terminal(t) }
                 if let e = Classifier.editorApps[app.name] { return interactive ? .editorTerminal(e) : .editor(e) }
                 return .app(app.name)

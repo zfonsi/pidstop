@@ -91,6 +91,9 @@ struct AppIconButton: View {
             Group {
                 if let icon = AppCatalog.icon(for: bundleID) {
                     Image(nsImage: icon).resizable().interpolation(.high)
+                } else if bundleID.hasPrefix("cli:") {
+                    // Terminal editors (Neovim, Helix …) have no app icon.
+                    Image(systemName: "chevron.left.forwardslash.chevron.right").font(.system(size: 11, weight: .semibold))
                 } else {
                     Image(systemName: "app.dashed").font(.system(size: 12))
                 }

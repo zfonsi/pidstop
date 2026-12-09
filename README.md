@@ -11,7 +11,7 @@ by **git repo or worktree**, branch included.
 
 - 🔍 Ports, folder, worktree/branch, uptime, RAM, CPU, and who started it (iTerm, VS Code terminal, Claude Code …)
 - ⚠️ **Orphaned** marker for processes whose terminal is long gone
-- 🧑‍💻 Open a worktree in VS Code (`code .`), iTerm or Finder with one click
+- 🧑‍💻 Open a worktree in your editor, terminal or Finder with one click – [many editors and terminals](#editors-and-terminals)
 - 🔁 Restart (same folder, same environment) – in the background with a log, or visibly in a terminal
 - ⏹ Kill a whole process tree (SIGTERM, SIGKILL after 3 s) – or just single subprocesses
 - 🌐 Port chips: click opens `http://localhost:PORT`; for databases `localhost:PORT` is copied
@@ -62,6 +62,19 @@ The sort order is shared by the TUI, the popover and `pid l`. Mouse clicks and t
 plus every hidden command – `⏎` unhides the selected one. The TUI and the menu bar app share their settings;
 a change in one shows up in the other on its next refresh.
 
+### Editors and terminals
+
+Pidstop lists the ones you have installed; pick them in the settings (popover gear or `,` in the TUI).
+
+- **Editors:** VS Code (+ Insiders), Cursor, Windsurf, Zed, VSCodium, Sublime Text, every JetBrains IDE
+  (WebStorm, IntelliJ IDEA, PyCharm, GoLand, PhpStorm, RubyMine, CLion, Rider, RustRover – EAP and Toolbox
+  builds too), Android Studio, Xcode, Nova, BBEdit, TextMate, MacVim, Emacs, VS Code forks like Trae or Kiro –
+  and terminal editors (Neovim, Helix, Vim), which open in your terminal.
+- **Terminals:** Terminal, iTerm, Ghostty, Warp, WezTerm, kitty, Alacritty. Warp can open folders but takes no
+  commands from other apps, so with Warp a restart in the terminal (`R`) and `l` → `o` open in Terminal.
+
+They are also recognized as launchers ("started in the WebStorm terminal", "started in Ghostty").
+
 ### Watching output
 
 `l` shows the selected process's output live, with colors and scrollback (`↑↓`, `G` jumps to the end,
@@ -94,6 +107,7 @@ history in Activity Monitor. Sampled every second, no admin rights needed
 | `Core/GitResolver.swift` | Reads `.git` (folder or worktree file) → repo, worktree, branch – without calling `git` |
 | `Core/SystemStats.swift` | Per-core CPU, GPU (IOKit), memory like Activity Monitor, network |
 | `Core/ProcessActions.swift` | Kill, restart (`posix_spawn` with its own session + log), open editor/terminal/browser |
+| `Core/AppCatalog.swift` | Known editors and terminals, how each one opens a folder or runs a command |
 | `App/`, `UI/` | Menu bar item, popover (SwiftUI) |
 | `CLI/` | `pid` command and TUI (ANSI + termios, no libraries) |
 
