@@ -64,6 +64,12 @@ enum Settings {
         static let hotkeyCode = "hotkeyKeyCode"
         static let hotkeyMods = "hotkeyModifiers"
         static let hotkeyOff = "hotkeyDisabled"
+        static let sort = "groupSort"
+    }
+
+    static var groupSort: GroupSort {
+        get { GroupSort(rawValue: defaults.string(forKey: Key.sort) ?? "") ?? .nameAscending }
+        set { defaults.set(newValue.rawValue, forKey: Key.sort) }
     }
 
     /// Global shortcut that opens the popover; nil = switched off. Defaults to ⌥⌘P.

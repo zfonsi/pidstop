@@ -68,6 +68,7 @@ struct MainPane: View {
             }
             Spacer()
             if store.snapshot.groups.count > 1 {
+                SortMenu()
                 IconButton(systemName: store.allGroupsCollapsed ? "rectangle.expand.vertical" : "rectangle.compress.vertical",
                            help: store.allGroupsCollapsed ? "Alle Projekte aufklappen" : "Alle Projekte einklappen") {
                     withAnimation(.spring(duration: 0.3)) { store.toggleAllGroups() }
@@ -169,6 +170,36 @@ struct MainPane: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
+    }
+}
+
+/// Header button: choose how projects are ordered (shared with the TUI).
+struct SortMenu: View {
+    @EnvironmentObject var store: AppStore
+    @State private var hovering = false
+
+    var body: some View {
+        Menu {
+            Picker("Projekte sortieren", selection: $store.groupSort) {
+                ForEach(GroupSort.allCases, id: \.self) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Image(systemName: "arrow.up.arrow.down")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(store.groupSort == .nameAscending ? (hovering ? Color.primary : .secondary) : Color.accentColor)
+                .frame(width: 26, height: 24)
+                .background(RoundedRectangle(cornerRadius: 7).fill(Color.primary.opacity(hovering ? 0.1 : 0)))
+                .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Sortiert: \(store.groupSort.title)")
+        .onHover { hovering = $0 }
     }
 }
 

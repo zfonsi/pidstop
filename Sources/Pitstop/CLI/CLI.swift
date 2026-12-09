@@ -55,7 +55,8 @@ enum CLI {
     }
 
     private static func list(json: Bool) -> Int32 {
-        let snap = scan()
+        var snap = scan()
+        snap.groups = snap.groups.sorted(by: Settings.groupSort)
         if json {
             let groups: [[String: Any]] = snap.groups.map { g in
                 [

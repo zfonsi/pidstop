@@ -260,13 +260,7 @@ final class ProcessScanner: @unchecked Sendable {
             }
         }
 
-        return groups.values.sorted { a, b in
-            if a.isMisc != b.isMisc { return !a.isMisc }
-            let t = a.title.localizedStandardCompare(b.title)
-            if t != .orderedSame { return t == .orderedAscending }
-            if a.isWorktree != b.isWorktree { return !a.isWorktree }
-            return (a.worktreeName ?? a.path).localizedStandardCompare(b.worktreeName ?? b.path) == .orderedAscending
-        }
+        return Array(groups.values).sorted(by: .nameAscending)
     }
 
     private func otherListeners(procs: [pid_t: ProcInfo], excluding claimed: Set<pid_t>) -> [OtherListener] {

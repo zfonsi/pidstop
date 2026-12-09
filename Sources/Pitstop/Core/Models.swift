@@ -85,6 +85,74 @@ struct ProjectGroup: Sendable, Identifiable {
     var isMisc: Bool { path.isEmpty }
 }
 
+/// How projects are ordered — shared by the popover, the TUI and `pit ls`.
+enum GroupSort: String, CaseIterable, Sendable {
+    case nameAscending, nameDescending, longestRunning, newest
+
+    var title: String {
+        switch self {
+        case .nameAscending: return "Name A–Z"
+        case .nameDescending: return "Name Z–A"
+        case .longestRunning: return "Längste Laufzeit zuerst"
+        case .newest: return "Zuletzt gestartet zuerst"
+        }
+    }
+
+    /// Compact label for the TUI.
+    var short: String {
+        switch self {
+        case .nameAscending: return "A–Z"
+        case .nameDescending: return "Z–A"
+        case .longestRunning: return "älteste zuerst"
+        case .newest: return "neueste zuerst"
+        }
+    }
+
+    var next: GroupSort {
+        let all = Self.allCases
+        return all[(all.firstIndex(of: self)! + 1) % all.count]
+    }
+}
+
+extension ProjectGroup {
+    var earliestStart: Date { tasks.map(\.root.startTime).min() ?? .distantFuture }
+    var latestStart: Date { tasks.map(\.root.startTime).max() ?? .distantPast }
+
+    /// Repo name, then main checkout before worktrees, then worktree name.
+    static func nameOrder(_ a: ProjectGroup, _ b: ProjectGroup) -> Bool {
+        let t = a.title.localizedStandardCompare(b.title)
+        if t != .orderedSame { return t == .orderedAscending }
+        if a.isWorktree != b.isWorktree { return !a.isWorktree }
+        return (a.worktreeName ?? a.path).localizedStandardCompare(b.worktreeName ?? b.path) == .orderedAscending
+    }
+}
+
+extension Array where Element == ProjectGroup {
+    /// "Ohne Projekt" always stays last. Time-based modes also order the tasks inside each project.
+    func sorted(by mode: GroupSort) -> [ProjectGroup] {
+        let misc = filter(\.isMisc)
+        var projects = filter { !$0.isMisc }
+        switch mode {
+        case .nameAscending:
+            projects.sort(by: ProjectGroup.nameOrder)
+        case .nameDescending:
+            projects.sort(by: ProjectGroup.nameOrder)
+            projects.reverse()
+        case .longestRunning:
+            projects.sort { $0.earliestStart != $1.earliestStart ? $0.earliestStart < $1.earliestStart : ProjectGroup.nameOrder($0, $1) }
+        case .newest:
+            projects.sort { $0.latestStart != $1.latestStart ? $0.latestStart > $1.latestStart : ProjectGroup.nameOrder($0, $1) }
+        }
+        let result = projects + misc
+        guard mode == .longestRunning || mode == .newest else { return result }
+        return result.map { group in
+            var copy = group
+            copy.tasks.sort { mode == .longestRunning ? $0.root.startTime < $1.root.startTime : $0.root.startTime > $1.root.startTime }
+            return copy
+        }
+    }
+}
+
 /// Listening processes that are not dev tasks (apps, helpers …), grouped by app.
 struct OtherListener: Sendable, Identifiable {
     let name: String

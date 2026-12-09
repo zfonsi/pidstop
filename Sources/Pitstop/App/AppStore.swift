@@ -35,6 +35,7 @@ final class AppStore: ObservableObject {
         didSet { Settings.hiddenCommands = hiddenCommands; refresh() }
     }
     @Published var launchAtLogin = SMAppService.mainApp.status == .enabled
+    @Published var groupSort = Settings.groupSort { didSet { Settings.groupSort = groupSort } }
     @Published var hotkey = Settings.hotkey {
         didSet { Settings.hotkey = hotkey; applyHotkey() }
     }
@@ -87,7 +88,7 @@ final class AppStore: ObservableObject {
 
     // MARK: Derived
 
-    var visibleGroups: [ProjectGroup] { snapshot.groups(matching: search) }
+    var visibleGroups: [ProjectGroup] { snapshot.groups(matching: search).sorted(by: groupSort) }
 
     var visibleOthers: [OtherListener] {
         showOtherListeners ? snapshot.others(matching: search) : []

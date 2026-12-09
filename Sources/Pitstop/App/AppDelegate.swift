@@ -61,7 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     /// Dev aid: renders the popover UI into a PNG (no screen-recording permission needed), then quits.
-    /// Extra flags: --expand-first, --others, --settings, --search <text>, --collapse-all, --dark
+    /// Extra flags: --expand-first, --others, --settings, --search <text>, --collapse-all, --sort <mode>, --dark
     @MainActor
     private func renderSnapshot(to path: String) {
         let args = CommandLine.arguments
@@ -75,7 +75,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             if args.contains("--others") { store.othersExpanded = true }
             if args.contains("--settings") { store.showingSettings = true }
             let savedCollapsed = Settings.collapsedGroups
+            let savedSort = Settings.groupSort
             if args.contains("--collapse-all") { store.toggleAllGroups() }
+            if let i = args.firstIndex(of: "--sort"), i + 1 < args.count, let mode = GroupSort(rawValue: args[i + 1]) {
+                store.groupSort = mode
+            }
             if let i = args.firstIndex(of: "--search"), i + 1 < args.count { store.search = args[i + 1] }
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [self] in
                 guard let window = debugWindow, let view = window.contentView?.superview ?? window.contentView else { exit(1) }
@@ -97,6 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 }
                 print("window frame: \(window.frame)")
                 Settings.collapsedGroups = savedCollapsed   // snapshots must not change the user's state
+                Settings.groupSort = savedSort
                 exit(0)
             }
         }
@@ -143,6 +148,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
         MainActor.assumeIsolated {
             store.isVisible = true
+            // `pit` may have changed the sort order in the meantime
+            if store.groupSort != Settings.groupSort { store.groupSort = Settings.groupSort }
             store.refresh()
         }
         NSApp.activate()

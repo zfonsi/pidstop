@@ -56,6 +56,7 @@ final class TUI {
     private var collapsed = Set<String>()
     private var expanded = Set<String>()
     private var othersExpanded = false
+    private var sort = Settings.groupSort
     private var search = ""
     private var searching = false
     private var pending: Pending?
@@ -145,6 +146,7 @@ final class TUI {
             switch m {
             case .snapshot(let snap):
                 snapshot = snap
+                sort = Settings.groupSort   // picks up a change made in the menu bar app
                 hasData = true
                 scanInFlight = false
                 rebuild()
@@ -182,7 +184,7 @@ final class TUI {
 
     private func rebuild() {
         var out: [Row] = []
-        let groups = snapshot.groups(matching: search)
+        let groups = snapshot.groups(matching: search).sorted(by: sort)
         for g in groups {
             out.append(Row(id: "g:" + g.id, kind: .group(g)))
             if collapsed.contains(g.id) && search.isEmpty { continue }
@@ -278,6 +280,7 @@ final class TUI {
         case .left: expand(false)
         case .tab: jumpGroup(1)
         case .char("z"): toggleAllGroups()
+        case .char("s"): cycleSort()
         case .char("o"): openPort(nil)
         case .char(let c) where c.isNumber && c != "0": openPort(Int(String(c))! - 1)
         case .char("e"): openEditor()
@@ -351,6 +354,18 @@ final class TUI {
             openPort(nil)
         case .blank: break
         }
+        rebuild()
+    }
+
+    /// `s`: A–Z → Z–A → longest running → newest. Saved, so the menu bar app follows along.
+    private func cycleSort() {
+        sort = sort.next
+        Settings.groupSort = sort
+        // start at the top so the new order is visible right away
+        selectedID = nil
+        selectedHint = 0
+        scrollTop = 0
+        setStatus("Sortiert: \(sort.title)  ·  s für die nächste Sortierung")
         rebuild()
     }
 
@@ -661,7 +676,7 @@ final class TUI {
             c.line(0, y, line, max: W)
             return
         }
-        let global: [(String, String)] = [("↑↓", "wählen"), ("⏎", "auf/zu"), ("z", "alle auf/zu"), ("/", "suchen"), ("?", "alle Tasten"), ("q", "beenden")]
+        let global: [(String, String)] = [("↑↓", "wählen"), ("⏎", "auf/zu"), ("z", "alle auf/zu"), ("s", "sortieren"), ("/", "suchen"), ("?", "alle Tasten"), ("q", "beenden")]
         for (key, label) in (contextual ? hints() : global) {
             if line.width + key.count + label.count + 4 > W { break }
             line.add(key, .fg(Pal.accent, bold: true))
@@ -682,7 +697,9 @@ final class TUI {
             caption.add(searching ? "⏎ fertig · esc verwerfen" : "esc löscht die Suche", .fg(Pal.muted))
         } else {
             title.add("Prozesse", .fg(255, bold: true))
-            caption.add("\(snapshot.groups.count) Projekte", .fg(Pal.muted))
+            caption.add("\(snapshot.groups.count) Projekte  ·  ", .fg(Pal.muted))
+            caption.add("s", .fg(Pal.accent, bold: true))
+            caption.add(" " + sort.short, .fg(sort == .nameAscending ? Pal.muted : Pal.text))
         }
         c.box(r, color: Pal.border, title: title, caption: caption)
 
@@ -1114,7 +1131,7 @@ final class TUI {
 
     private func drawHelp(_ c: inout Canvas) {
         let nav: [(String, String)] = [
-            ("↑↓  j k", "auswählen"), ("⏎  ␣", "auf-/zuklappen"), ("← →", "zu- / aufklappen"), ("z", "alle Projekte auf/zu"),
+            ("↑↓  j k", "auswählen"), ("⏎  ␣", "auf-/zuklappen"), ("← →", "zu- / aufklappen"), ("z", "alle Projekte auf/zu"), ("s", "sortieren (A–Z, Laufzeit …)"),
             ("Tab", "nächstes Projekt"), ("/", "suchen"), ("a", "weitere Listener"),
             ("Ctrl-R", "sofort neu scannen"), ("Maus", "klicken & scrollen"), ("q", "TUI beenden"),
         ]

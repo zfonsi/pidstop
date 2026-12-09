@@ -40,7 +40,10 @@ pit o 9002          # open:    http://localhost:9002 öffnen
 ```
 
 TUI-Shortcuts: `↑↓`/`jk` wählen · `⏎` auf/zu · `o` Browser · `1-9` n-ter Port · `e` Editor · `t` Terminal ·
-`r` Neustart · `R` Neustart im Terminal · `x` beenden · `X` alle beenden · `/` Suche · `a` weitere Listener · `q` Ende.
+`r` Neustart · `R` Neustart im Terminal · `x` beenden · `X` alle beenden · `z` alle Projekte auf/zu ·
+`s` sortieren (A–Z, Z–A, Laufzeit, neueste) · `/` Suche · `a` weitere Listener · `q` Ende.
+
+Die Sortierung gilt für TUI, Popover und `pit l` gemeinsam.
 Maus (Klick, Scrollrad) funktioniert auch.
 
 ## Wie es funktioniert
