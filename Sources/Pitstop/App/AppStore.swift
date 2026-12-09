@@ -246,6 +246,15 @@ final class AppStore: ObservableObject {
         if collapsedGroups.contains(id) { collapsedGroups.remove(id) } else { collapsedGroups.insert(id) }
     }
 
+    var allGroupsCollapsed: Bool {
+        let ids = snapshot.groups.map(\.id)
+        return !ids.isEmpty && ids.allSatisfy(collapsedGroups.contains)
+    }
+
+    func toggleAllGroups() {
+        if allGroupsCollapsed { collapsedGroups = [] } else { collapsedGroups.formUnion(snapshot.groups.map(\.id)) }
+    }
+
     func toggleExpanded(_ id: String) {
         if expanded.contains(id) { expanded.remove(id) } else { expanded.insert(id) }
     }

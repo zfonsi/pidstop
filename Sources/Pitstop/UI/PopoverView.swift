@@ -67,6 +67,12 @@ struct MainPane: View {
                 summary.font(.system(size: 10.5)).monospacedDigit()
             }
             Spacer()
+            if store.snapshot.groups.count > 1 {
+                IconButton(systemName: store.allGroupsCollapsed ? "rectangle.expand.vertical" : "rectangle.compress.vertical",
+                           help: store.allGroupsCollapsed ? "Alle Projekte aufklappen" : "Alle Projekte einklappen") {
+                    withAnimation(.spring(duration: 0.3)) { store.toggleAllGroups() }
+                }
+            }
             IconButton(systemName: "arrow.clockwise", help: "Aktualisieren (⌘R)") { store.refresh() }
                 .rotationEffect(.degrees(store.isScanning ? 180 : 0))
                 .animation(.easeInOut(duration: 0.35), value: store.isScanning)
@@ -180,8 +186,8 @@ struct GroupCard: View {
             header
             if !collapsed {
                 ForEach(Array(group.tasks.enumerated()), id: \.element.id) { index, task in
-                    if index > 0 { Divider().padding(.leading, 48).opacity(0.4) }
-                    TaskRow(task: task)
+                    if index > 0 { Divider().padding(.leading, 66).opacity(0.4) }
+                    TaskRow(task: task, indent: 18)
                 }
             }
         }
@@ -189,36 +195,45 @@ struct GroupCard: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            Image(systemName: group.isMisc ? "tray.fill" : (group.isWorktree ? "arrow.triangle.branch" : "folder.fill"))
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(group.isWorktree ? Color.teal : Color.accentColor)
-                .frame(width: 26, height: 26)
-                .background(RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill((group.isWorktree ? Color.teal : Color.accentColor).opacity(0.14)))
+            HStack(spacing: 8) {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9.5, weight: .bold))
+                    .foregroundStyle(.tertiary)
+                    .rotationEffect(.degrees(collapsed ? 0 : 90))
+                    .frame(width: 10)
+                Image(systemName: group.isMisc ? "tray.fill" : (group.isWorktree ? "arrow.triangle.branch" : "folder.fill"))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(group.isWorktree ? Color.teal : Color.accentColor)
+                    .frame(width: 26, height: 26)
+                    .background(RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill((group.isWorktree ? Color.teal : Color.accentColor).opacity(0.14)))
 
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(group.title).font(.system(size: 13, weight: .bold)).lineLimit(1)
-                    if let branch = group.branch {
-                        Pill(text: branch, systemName: "arrow.triangle.branch", tint: group.isWorktree ? .teal : .accentColor)
-                            .layoutPriority(-1)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(group.title).font(.system(size: 13, weight: .bold)).lineLimit(1)
+                        if let branch = group.branch {
+                            Pill(text: branch, systemName: "arrow.triangle.branch", tint: group.isWorktree ? .teal : .accentColor)
+                                .layoutPriority(-1)
+                        }
+                        if collapsed {
+                            Text("\(group.tasks.count)").font(.system(size: 10, weight: .bold)).foregroundStyle(.secondary)
+                                .padding(.horizontal, 5).background(Capsule().fill(Color.primary.opacity(0.08)))
+                                .help("\(group.tasks.count) eingeklappt")
+                        }
                     }
-                    if collapsed {
-                        Text("\(group.tasks.count)").font(.system(size: 10, weight: .bold)).foregroundStyle(.secondary)
-                            .padding(.horizontal, 5).background(Capsule().fill(Color.primary.opacity(0.08)))
+                    if !group.isMisc {
+                        Text(Format.abbreviate(group.path))
+                            .font(.system(size: 10.5, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.head)
+                            .help(group.path)
                     }
-                }
-                if !group.isMisc {
-                    Text(Format.abbreviate(group.path))
-                        .font(.system(size: 10.5, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.head)
-                        .help(group.path)
                 }
             }
             .contentShape(Rectangle())
             .onTapGesture { withAnimation(.spring(duration: 0.25)) { store.toggleGroup(group.id) } }
+            .help(collapsed ? "Aufklappen" : "Einklappen")
 
             Spacer(minLength: 4)
 
@@ -270,6 +285,8 @@ struct GroupCard: View {
 struct TaskRow: View {
     @EnvironmentObject var store: AppStore
     let task: DevTask
+    /// Lines the row up under its group's icon (the group header has a chevron in front).
+    var indent: CGFloat = 0
     @State private var hovering = false
     @State private var showAllPorts = false
 
@@ -319,7 +336,8 @@ struct TaskRow: View {
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.leading, 12 + indent)
+        .padding(.trailing, 12)
         .padding(.vertical, 8)
         .background(Color.primary.opacity(hovering ? 0.045 : 0))
         .contentShape(Rectangle())

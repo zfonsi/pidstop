@@ -277,6 +277,7 @@ final class TUI {
         case .right: expand(true)
         case .left: expand(false)
         case .tab: jumpGroup(1)
+        case .char("z"): toggleAllGroups()
         case .char("o"): openPort(nil)
         case .char(let c) where c.isNumber && c != "0": openPort(Int(String(c))! - 1)
         case .char("e"): openEditor()
@@ -350,6 +351,27 @@ final class TUI {
             openPort(nil)
         case .blank: break
         }
+        rebuild()
+    }
+
+    /// `z`: collapse every project, or expand them all again if they already are.
+    private func toggleAllGroups() {
+        let ids = snapshot.groups.map(\.id)
+        guard !ids.isEmpty else { return }
+        let allCollapsed = ids.allSatisfy(collapsed.contains)
+        if allCollapsed {
+            collapsed.removeAll()
+        } else {
+            collapsed.formUnion(ids)
+            // keep the cursor on the project it was in
+            if let row = selectedRow {
+                switch row.kind {
+                case .task(_, let g), .child(_, _, let g, _): selectedID = "g:" + g.id
+                default: break
+                }
+            }
+        }
+        setStatus(allCollapsed ? "Alle Projekte aufgeklappt" : "Alle Projekte eingeklappt  ·  z klappt wieder auf")
         rebuild()
     }
 
@@ -639,7 +661,7 @@ final class TUI {
             c.line(0, y, line, max: W)
             return
         }
-        let global: [(String, String)] = [("↑↓", "wählen"), ("⏎", "auf/zu"), ("/", "suchen"), ("?", "alle Tasten"), ("q", "beenden")]
+        let global: [(String, String)] = [("↑↓", "wählen"), ("⏎", "auf/zu"), ("z", "alle auf/zu"), ("/", "suchen"), ("?", "alle Tasten"), ("q", "beenden")]
         for (key, label) in (contextual ? hints() : global) {
             if line.width + key.count + label.count + 4 > W { break }
             line.add(key, .fg(Pal.accent, bold: true))
@@ -1038,7 +1060,7 @@ final class TUI {
         guard let row = selectedRow else { return [("/", "suchen"), ("?", "Hilfe"), ("q", "beenden")] }
         switch row.kind {
         case .group:
-            return [("⏎", "auf/zu"), ("e", "Editor"), ("t", "Terminal"), ("x", "alle beenden"), ("/", "suchen"), ("?", "mehr")]
+            return [("⏎", "auf/zu"), ("z", "alle auf/zu"), ("e", "Editor"), ("t", "Terminal"), ("x", "alle beenden"), ("?", "mehr")]
         case .task:
             return [("o", "Browser"), ("e", "Editor"), ("r", "Neustart"), ("x", "beenden"), ("/", "suchen"), ("?", "mehr")]
         case .child:
@@ -1092,7 +1114,7 @@ final class TUI {
 
     private func drawHelp(_ c: inout Canvas) {
         let nav: [(String, String)] = [
-            ("↑↓  j k", "auswählen"), ("⏎  ␣", "auf-/zuklappen"), ("← →", "zu- / aufklappen"),
+            ("↑↓  j k", "auswählen"), ("⏎  ␣", "auf-/zuklappen"), ("← →", "zu- / aufklappen"), ("z", "alle Projekte auf/zu"),
             ("Tab", "nächstes Projekt"), ("/", "suchen"), ("a", "weitere Listener"),
             ("Ctrl-R", "sofort neu scannen"), ("Maus", "klicken & scrollen"), ("q", "TUI beenden"),
         ]

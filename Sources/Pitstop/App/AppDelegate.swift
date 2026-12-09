@@ -7,6 +7,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let popover = NSPopover()
     private var store: AppStore!
     private var cancellables = Set<AnyCancellable>()
+    /// Watches clicks in other apps / on the desktop while the popover is open.
+    private var outsideClickMonitor: Any?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         MainActor.assumeIsolated { setUp() }
@@ -36,6 +38,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover.delegate = self
 
         store.closePopover = { [weak self] in self?.popover.performClose(nil) }
+        // `.transient` alone misses clicks when the app never became active (menu bar apps, ⌘-Tab …).
+        NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)
+            .sink { [weak self] _ in
+                guard let self, self.popover.isShown else { return }
+                self.popover.performClose(nil)
+            }
+            .store(in: &cancellables)
         store.$snapshot
             .receive(on: RunLoop.main)
             .sink { [weak self] snap in self?.updateButton(snap) }
@@ -52,7 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     /// Dev aid: renders the popover UI into a PNG (no screen-recording permission needed), then quits.
-    /// Extra flags: --expand-first, --settings, --dark
+    /// Extra flags: --expand-first, --others, --settings, --search <text>, --collapse-all, --dark
     @MainActor
     private func renderSnapshot(to path: String) {
         let args = CommandLine.arguments
@@ -65,6 +74,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             }
             if args.contains("--others") { store.othersExpanded = true }
             if args.contains("--settings") { store.showingSettings = true }
+            let savedCollapsed = Settings.collapsedGroups
+            if args.contains("--collapse-all") { store.toggleAllGroups() }
             if let i = args.firstIndex(of: "--search"), i + 1 < args.count { store.search = args[i + 1] }
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [self] in
                 guard let window = debugWindow, let view = window.contentView?.superview ?? window.contentView else { exit(1) }
@@ -85,6 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                     try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
                 }
                 print("window frame: \(window.frame)")
+                Settings.collapsedGroups = savedCollapsed   // snapshots must not change the user's state
                 exit(0)
             }
         }
@@ -133,9 +145,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             store.isVisible = true
             store.refresh()
         }
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
+        startOutsideClickMonitor()
         if focusSearch {
             MainActor.assumeIsolated { store.focusSearchTick += 1 }
         }
@@ -155,7 +168,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         MainActor.assumeIsolated { store.refresh() }
     }
 
+    /// Global mouse monitors need no permission (only key monitors do). Clicks inside our own
+    /// windows — the popover and the status item — never reach a global monitor.
+    private func startOutsideClickMonitor() {
+        stopOutsideClickMonitor()
+        outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
+            guard let self, self.popover.isShown else { return }
+            self.popover.performClose(nil)
+        }
+    }
+
+    private func stopOutsideClickMonitor() {
+        if let outsideClickMonitor { NSEvent.removeMonitor(outsideClickMonitor) }
+        outsideClickMonitor = nil
+    }
+
     func popoverDidClose(_ notification: Notification) {
+        stopOutsideClickMonitor()
         MainActor.assumeIsolated {
             store.isVisible = false
             store.search = ""
