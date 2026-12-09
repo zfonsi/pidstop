@@ -13,6 +13,7 @@ gruppiert sie nach **Git-Repo bzw. Worktree** inkl. Branch.
 - ⏹ Ganzen Prozessbaum beenden (SIGTERM, nach 3 s SIGKILL) – oder nur einzelne Unterprozesse
 - 🌐 Port-Chips: Klick öffnet `http://localhost:PORT`, bei DBs wird `localhost:PORT` kopiert
 - ⌨️ Globaler Hotkey **⌥⌘P** öffnet das Popover von überall (in den Einstellungen änderbar)
+- 📈 Systemauslastung in der TUI (`m`): CPU, GPU, Speicher, Netzwerk und Verlauf je Kern
 
 Keine externen Abhängigkeiten: nur Swift, SwiftUI, AppKit und die macOS-Kernel-API `libproc`.
 
@@ -41,10 +42,19 @@ pit o 9002          # open:    http://localhost:9002 öffnen
 
 TUI-Shortcuts: `↑↓`/`jk` wählen · `⏎` auf/zu · `o` Browser · `1-9` n-ter Port · `e` Editor · `t` Terminal ·
 `r` Neustart · `R` Neustart im Terminal · `x` beenden · `X` alle beenden · `z` alle Projekte auf/zu ·
-`s` sortieren (A–Z, Z–A, Laufzeit, neueste) · `/` Suche · `a` weitere Listener · `q` Ende.
+`s` sortieren (A–Z, Z–A, Laufzeit, neueste) · `m` Systemauslastung · `/` Suche · `a` weitere Listener · `q` Ende.
 
 Die Sortierung gilt für TUI, Popover und `pit l` gemeinsam.
 Maus (Klick, Scrollrad) funktioniert auch.
+
+### Systemauslastung
+
+`m` (oder Klick auf die CPU-Anzeige oben rechts) öffnet ein Fenster mit CPU, GPU, Speicher und Netzwerk,
+dem Verlauf der letzten Minuten und einem kleinen Graphen je Kern – Performance- und Effizienzkerne
+getrennt, wie im CPU-Verlauf der Aktivitätsanzeige. Gemessen wird jede Sekunde, ohne Admin-Rechte
+(`host_processor_info`, `host_statistics64`, IOKit für die GPU).
+
+![Systemauslastung](docs/tui-system.png)
 
 ## Wie es funktioniert
 
@@ -54,6 +64,7 @@ Maus (Klick, Scrollrad) funktioniert auch.
 | `Core/Classifier.swift` | Heuristik: was ist ein Dev-Prozess, Labels (`pnpm dev`, `vite --host`), Framework-Tags |
 | `Core/ProcessScanner.swift` | Prozessbäume bauen, Starter erkennen, nach Worktree gruppieren |
 | `Core/GitResolver.swift` | `.git` (Ordner oder Worktree-Datei) lesen → Repo, Worktree, Branch – ohne `git`-Aufruf |
+| `Core/SystemStats.swift` | CPU je Kern, GPU (IOKit), Speicher wie in der Aktivitätsanzeige, Netzwerk |
 | `Core/ProcessActions.swift` | Beenden, Neustart (`posix_spawn` mit eigener Session + Log), Editor/Terminal/Browser öffnen |
 | `App/`, `UI/` | Menüleisten-Item, Popover (SwiftUI) |
 | `CLI/` | `pit`-Befehl und TUI (ANSI + termios, ohne Libraries) |

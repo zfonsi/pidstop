@@ -32,6 +32,7 @@ final class TUI {
     private enum Message {
         case snapshot(Snapshot)
         case done(id: String, ok: String?, error: String?)
+        case stats(SystemSample)
         case resize
         case quit
     }
@@ -63,6 +64,13 @@ final class TUI {
     private var status: (text: String, error: Bool, at: Date)?
     private var busy: [String: String] = [:]
     private var showHelp = false
+    private var showStats = false
+    private let sampler = SystemSampler()
+    private let statsQueue = DispatchQueue(label: "pitstop.tui.stats", qos: .utility)
+    private var statsTimer: DispatchSourceTimer?
+    private var history = SystemHistory(capacity: 300)
+    private var statsChip: Range<Int>?
+    private var statsRect = Rect(x: 0, y: 0, w: 0, h: 0)
     private var lastScan = Date.distantPast
     private var scanInFlight = false
     private var running = true
@@ -82,6 +90,7 @@ final class TUI {
         _ = fcntl(wake[0], F_SETFL, O_NONBLOCK)
         term.enter()
         installSignals()
+        startSampling()
         requestScan()
         render()
 
@@ -127,6 +136,18 @@ final class TUI {
         _ = write(wake[1], &byte, 1)
     }
 
+    /// Samples CPU/GPU/memory once a second from the start, so the history is filled when the dialog opens.
+    private func startSampling() {
+        let timer = DispatchSource.makeTimerSource(queue: statsQueue)
+        timer.schedule(deadline: .now() + StatsPanel.interval, repeating: StatsPanel.interval, leeway: .milliseconds(100))
+        timer.setEventHandler { [weak self] in
+            guard let self else { return }
+            self.post(.stats(self.sampler.sample()))
+        }
+        timer.resume()
+        statsTimer = timer
+    }
+
     private func installSignals() {
         for sig in [SIGWINCH, SIGINT, SIGTERM, SIGHUP] {
             signal(sig, SIG_IGN)
@@ -155,6 +176,8 @@ final class TUI {
                 if let error { setStatus(error, error: true) } else if let ok { setStatus(ok) }
                 lastScan = .distantPast
                 DispatchQueue.global().asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.post(.resize) }
+            case .stats(let sample):
+                history.append(sample)
             case .resize:
                 term.updateSize()
             case .quit:
@@ -253,6 +276,15 @@ final class TUI {
             if case .char(let c) = key, "yYjJ".contains(c) { execute(p) } else { setStatus("Abgebrochen") }
             return
         }
+        if showStats {
+            switch key {
+            case .escape, .enter, .char("m"), .char("q"), .char(" "): showStats = false
+            case .ctrl("c"): running = false
+            case .mouse(0, let x, let y, true) where !statsRect.contains(x - 1, y - 1): showStats = false
+            default: break
+            }
+            return
+        }
         if searching {
             switch key {
             case .enter: searching = false
@@ -281,6 +313,7 @@ final class TUI {
         case .tab: jumpGroup(1)
         case .char("z"): toggleAllGroups()
         case .char("s"): cycleSort()
+        case .char("m"): showStats = true
         case .char("o"): openPort(nil)
         case .char(let c) where c.isNumber && c != "0": openPort(Int(String(c))! - 1)
         case .char("e"): openEditor()
@@ -317,6 +350,8 @@ final class TUI {
         switch button {
         case 64: move(-3)
         case 65: move(3)
+        case 0 where press && y == 0:
+            if let chip = statsChip, chip.contains(x) { showStats = true }
         case 0 where press:
             let top = listRect.y + 1
             let idx = scrollTop + (y - top)
@@ -628,6 +663,9 @@ final class TUI {
         } else if showHelp {
             c.dim()
             drawHelp(&c)
+        } else if showStats {
+            c.dim()
+            drawStats(&c)
         }
         term.write(c.render())
     }
@@ -663,8 +701,53 @@ final class TUI {
         let time = DateFormatter.localizedString(from: s.scannedAt == .distantPast ? Date() : s.scannedAt,
                                                  dateStyle: .none, timeStyle: .medium)
         right.add(" live  \(time) ", .fg(Pal.muted))
-        c.line(0, 0, left, max: W - right.width - 1)
+
+        // live load as a clickable chip (m opens the system dialog)
+        statsChip = nil
+        let room = W - left.width - right.width - 3
+        if let chip = [statsChipLine(full: true), statsChipLine(full: false), statsChipLine(full: false, cpuOnly: true)].compactMap({ $0 }).first(where: { $0.width <= room }) {
+            let x = W - right.width - 1 - chip.width
+            c.line(x, 0, chip, max: chip.width)
+            statsChip = x..<(x + chip.width)
+        }
+        c.line(0, 0, left, max: W - right.width - 1 - (statsChip?.count ?? 0))
         c.lineRight(W, 0, right)
+    }
+
+    private func statsChipLine(full: Bool, cpuOnly: Bool = false) -> Line? {
+        guard let s = history.latest, !s.cores.isEmpty else { return nil }
+        let bg = 236
+        var l = Line()
+        func value(_ label: String, _ v: Double, _ colors: [Int]) {
+            l.add(label, Style(fg: Pal.muted, bg: bg))
+            l.add(StatsPanel.percent(v), Style(fg: StatsPanel.color(colors, v), bg: bg, bold: true))
+        }
+        l.add(" ", Style(bg: bg))
+        l.add("CPU ", Style(fg: Pal.muted, bg: bg))
+        if full {
+            // tiny sparkline of the last seconds
+            let blocks = Array("▁▂▃▄▅▆▇█")
+            for v in history.series(\.cpu).suffix(6) {
+                let i = max(0, min(blocks.count - 1, Int((v * Double(blocks.count - 1)).rounded())))
+                l.add(String(blocks[i]), Style(fg: StatsPanel.color(StatsPanel.Colors.heat, v), bg: bg))
+            }
+            l.add(" ", Style(bg: bg))
+        }
+        l.add(StatsPanel.percent(s.cpu), Style(fg: StatsPanel.color(StatsPanel.Colors.heat, s.cpu), bg: bg, bold: true))
+        if !cpuOnly {
+            if let gpu = s.gpu { value("   GPU ", gpu, StatsPanel.Colors.gpu) }
+            value("   RAM ", s.memory.fraction, StatsPanel.Colors.heat)
+        }
+        l.add(" ", Style(bg: bg))
+        return l
+    }
+
+    private func drawStats(_ c: inout Canvas) {
+        let panel = StatsPanel(history: history, info: .current)
+        let w = min(c.width - 4, 124)
+        let layout = panel.layout(width: w, maxHeight: c.height - 2)
+        statsRect = centered(c, w: w, h: layout.height)
+        panel.draw(&c, statsRect, layout)
     }
 
     private func drawFooter(_ c: inout Canvas, y: Int, _ W: Int, contextual: Bool) {
@@ -676,7 +759,7 @@ final class TUI {
             c.line(0, y, line, max: W)
             return
         }
-        let global: [(String, String)] = [("↑↓", "wählen"), ("⏎", "auf/zu"), ("z", "alle auf/zu"), ("s", "sortieren"), ("/", "suchen"), ("?", "alle Tasten"), ("q", "beenden")]
+        let global: [(String, String)] = [("↑↓", "wählen"), ("⏎", "auf/zu"), ("z", "alle auf/zu"), ("s", "sortieren"), ("m", "System"), ("/", "suchen"), ("?", "alle Tasten"), ("q", "beenden")]
         for (key, label) in (contextual ? hints() : global) {
             if line.width + key.count + label.count + 4 > W { break }
             line.add(key, .fg(Pal.accent, bold: true))
@@ -1131,7 +1214,7 @@ final class TUI {
 
     private func drawHelp(_ c: inout Canvas) {
         let nav: [(String, String)] = [
-            ("↑↓  j k", "auswählen"), ("⏎  ␣", "auf-/zuklappen"), ("← →", "zu- / aufklappen"), ("z", "alle Projekte auf/zu"), ("s", "sortieren (A–Z, Laufzeit …)"),
+            ("↑↓  j k", "auswählen"), ("⏎  ␣", "auf-/zuklappen"), ("← →", "zu- / aufklappen"), ("z", "alle Projekte auf/zu"), ("s", "sortieren (A–Z, Laufzeit …)"), ("m", "CPU, GPU & Speicher"),
             ("Tab", "nächstes Projekt"), ("/", "suchen"), ("a", "weitere Listener"),
             ("Ctrl-R", "sofort neu scannen"), ("Maus", "klicken & scrollen"), ("q", "TUI beenden"),
         ]
