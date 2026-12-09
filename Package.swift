@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "Portier",
+    name: "Pitstop",
     platforms: [.macOS(.v14)],
     targets: [
         .executableTarget(
-            name: "Portier",
-            path: "Sources/Portier",
+            name: "Pitstop",
+            path: "Sources/Pitstop",
             swiftSettings: [.swiftLanguageMode(.v5)]
         )
     ]

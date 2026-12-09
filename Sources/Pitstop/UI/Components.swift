@@ -7,12 +7,18 @@ import SwiftUI
 struct FlowLayout: Layout {
     var spacing: CGFloat = 4
     var lineSpacing: CGFloat = 4
+    /// Caps the first child (e.g. a label) so the following chips still fit next to it.
+    var leadingMaxWidth: CGFloat?
+
+    private func childProposal(for index: Int, width: CGFloat) -> ProposedViewSize {
+        ProposedViewSize(width: index == 0 ? min(width, leadingMaxWidth ?? width) : width, height: nil)
+    }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let maxWidth = proposal.width ?? .infinity
         var x: CGFloat = 0, y: CGFloat = 0, lineHeight: CGFloat = 0, widest: CGFloat = 0
-        for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+        for (i, view) in subviews.enumerated() {
+            let size = view.sizeThatFits(childProposal(for: i, width: maxWidth))
             if x > 0 && x + size.width > maxWidth {
                 y += lineHeight + lineSpacing
                 x = 0
@@ -27,8 +33,8 @@ struct FlowLayout: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var x: CGFloat = 0, y: CGFloat = 0, lineHeight: CGFloat = 0
-        for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+        for (i, view) in subviews.enumerated() {
+            let size = view.sizeThatFits(childProposal(for: i, width: bounds.width))
             if x > 0 && x + size.width > bounds.width {
                 y += lineHeight + lineSpacing
                 x = 0
@@ -199,9 +205,6 @@ struct PortChip: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 3) {
-                if port.scope == .any {
-                    Image(systemName: "wifi").font(.system(size: 7.5, weight: .bold)).opacity(0.75)
-                }
                 Text(verbatim: ":\(port.port)").font(.system(size: 11, weight: .semibold, design: .monospaced))
                 if let suffix {
                     Text(suffix).font(.system(size: 9.5, weight: .medium)).opacity(0.75)
@@ -226,6 +229,7 @@ struct PortChip: View {
     }
 }
 
+/// Who started a process. Only "verwaist" gets a coloured pill — everything else stays quiet.
 struct LauncherBadge: View {
     let launcher: Launcher
 
@@ -235,23 +239,29 @@ struct LauncherBadge: View {
             Pill(text: "verwaist", systemName: "exclamationmark.triangle.fill", tint: .orange)
                 .help("Das Terminal, aus dem das gestartet wurde, ist weg – läuft unbemerkt im Hintergrund weiter.")
         case .agent(let n), .agentTool(let n):
-            Pill(text: n, systemName: "sparkle", tint: .pink)
-                .help("Von \(n) gestartet")
+            quiet(n, "sparkle", tint: .pink).help("Von \(n) gestartet")
         case .terminal(let n):
-            Pill(text: n, systemName: "terminal.fill", tint: .secondary)
+            quiet(n, "terminal")
         case .editorTerminal(let n):
-            Pill(text: n, systemName: "chevron.left.forwardslash.chevron.right", tint: .blue)
-                .help("Läuft im integrierten Terminal von \(n)")
+            quiet(n, "chevron.left.forwardslash.chevron.right").help("Läuft im integrierten Terminal von \(n)")
         case .editor(let n):
-            Pill(text: n, systemName: "puzzlepiece.extension.fill", tint: .blue)
+            quiet(n, "puzzlepiece.extension")
         case .app(let n):
-            Pill(text: n, systemName: "app.fill", tint: .secondary)
-        case .portier:
-            Pill(text: "Portier", systemName: "square.stack.3d.up.fill", tint: .green)
-                .help("Von Portier neu gestartet – Ausgabe landet in einer Log-Datei")
+            quiet(n, "app")
+        case .pitstop:
+            quiet("Pitstop", "stopwatch", tint: .green)
+                .help("Von Pitstop neu gestartet – Ausgabe landet in einer Log-Datei")
         case .gitHook:
-            Pill(text: "git", systemName: "arrow.triangle.branch", tint: .secondary)
+            quiet("git", "arrow.triangle.branch")
         }
+    }
+
+    private func quiet(_ text: String, _ symbol: String, tint: Color? = nil) -> some View {
+        HStack(spacing: 3) {
+            Image(systemName: symbol).font(.system(size: 8.5, weight: .semibold))
+            Text(text).font(.system(size: 10.5, weight: .medium)).lineLimit(1)
+        }
+        .foregroundStyle(tint ?? Color.secondary)
     }
 }
 
@@ -259,6 +269,7 @@ struct LauncherBadge: View {
 struct TaskIcon: View {
     let tags: [String]
     let hasPorts: Bool
+    var orphan = false
 
     private var style: (String, Color) {
         for tag in tags {
@@ -291,16 +302,18 @@ struct TaskIcon: View {
     var body: some View {
         let (symbol, tint) = style
         Image(systemName: symbol)
-            .font(.system(size: 13, weight: .semibold))
+            .font(.system(size: 12, weight: .semibold))
             .foregroundStyle(tint)
-            .frame(width: 28, height: 28)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(tint.opacity(0.14)))
+            .frame(width: 26, height: 26)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(tint.opacity(0.14)))
             .overlay(alignment: .bottomTrailing) {
-                Circle()
-                    .fill(Color.green)
-                    .frame(width: 7, height: 7)
-                    .overlay(Circle().strokeBorder(Color(nsColor: .windowBackgroundColor), lineWidth: 1.5))
-                    .offset(x: 2, y: 2)
+                if orphan {
+                    Circle()
+                        .fill(Color.orange)
+                        .frame(width: 7, height: 7)
+                        .overlay(Circle().strokeBorder(Color(nsColor: .windowBackgroundColor), lineWidth: 1.5))
+                        .offset(x: 2, y: 2)
+                }
             }
     }
 }

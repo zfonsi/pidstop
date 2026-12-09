@@ -35,13 +35,24 @@ final class AppStore: ObservableObject {
         didSet { Settings.hiddenCommands = hiddenCommands; refresh() }
     }
     @Published var launchAtLogin = SMAppService.mainApp.status == .enabled
+    @Published var hotkey = Settings.hotkey {
+        didSet { Settings.hotkey = hotkey; applyHotkey() }
+    }
+    /// False if another app already grabbed the combination.
+    @Published private(set) var hotkeyAvailable = true
+    /// Bumped when the popover opens via hotkey, so the search field takes focus.
+    @Published var focusSearchTick = 0
+
+    func applyHotkey() {
+        hotkeyAvailable = GlobalHotKey.shared.register(hotkey)
+    }
 
     var closePopover: (() -> Void)?
     var isVisible = false { didSet { schedule() } }
 
     private let scanner = ProcessScanner()
-    private let scanQueue = DispatchQueue(label: "portier.scan", qos: .userInitiated)
-    private let actionQueue = DispatchQueue(label: "portier.actions", qos: .userInitiated, attributes: .concurrent)
+    private let scanQueue = DispatchQueue(label: "pitstop.scan", qos: .userInitiated)
+    private let actionQueue = DispatchQueue(label: "pitstop.actions", qos: .userInitiated, attributes: .concurrent)
     private var timer: Timer?
     private var toastTask: DispatchWorkItem?
 

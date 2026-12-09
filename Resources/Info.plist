@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>Portier</string>
+    <string>Pitstop</string>
     <key>CFBundleDisplayName</key>
-    <string>Portier</string>
+    <string>Pitstop</string>
     <key>CFBundleIdentifier</key>
-    <string>dev.portier.menubar</string>
+    <string>dev.pitstop.menubar</string>
     <key>CFBundleExecutable</key>
-    <string>Portier</string>
+    <string>Pitstop</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -25,6 +25,6 @@
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSHumanReadableCopyright</key>
-    <string>Portier – deine Dev-Prozesse im Griff</string>
+    <string>Pitstop – deine Dev-Prozesse im Griff</string>
 </dict>
 </plist>

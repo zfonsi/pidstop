@@ -46,9 +46,9 @@ enum AppCatalog {
     }
 }
 
-/// Preferences shared by the menu bar app and the `portier` CLI.
+/// Preferences shared by the menu bar app and the `pit` CLI.
 enum Settings {
-    static let suiteName = "dev.portier.menubar"
+    static let suiteName = "dev.pitstop.menubar"
     /// Inside the app bundle `.standard` already is this domain; the bare CLI binary needs the suite.
     static let defaults: UserDefaults = Bundle.main.bundleIdentifier == suiteName
         ? .standard
@@ -61,6 +61,26 @@ enum Settings {
         static let showAgentTools = "showAgentTools"
         static let hidden = "hiddenCommands"
         static let collapsed = "collapsedGroups"
+        static let hotkeyCode = "hotkeyKeyCode"
+        static let hotkeyMods = "hotkeyModifiers"
+        static let hotkeyOff = "hotkeyDisabled"
+    }
+
+    /// Global shortcut that opens the popover; nil = switched off. Defaults to ⌥⌘P.
+    static var hotkey: Shortcut? {
+        get {
+            if defaults.bool(forKey: Key.hotkeyOff) { return nil }
+            guard defaults.object(forKey: Key.hotkeyCode) != nil else { return .default }
+            return Shortcut(keyCode: UInt32(defaults.integer(forKey: Key.hotkeyCode)),
+                            modifiers: NSEvent.ModifierFlags(rawValue: UInt(defaults.integer(forKey: Key.hotkeyMods))))
+        }
+        set {
+            defaults.set(newValue == nil, forKey: Key.hotkeyOff)
+            if let newValue {
+                defaults.set(Int(newValue.keyCode), forKey: Key.hotkeyCode)
+                defaults.set(Int(newValue.modifiers.rawValue), forKey: Key.hotkeyMods)
+            }
+        }
     }
 
     static var editorBundleID: String {

@@ -8,8 +8,8 @@ if arguments.contains("--dump") {
     exit(0)
 }
 
-// `portier …` (symlink), a known subcommand, or started from an interactive terminal → CLI / TUI.
-let wantsCLI = invokedName == "portier"
+// `pit …` (symlink), a known subcommand, or started from an interactive terminal → CLI / TUI.
+let wantsCLI = ["pit", "pitstop"].contains(invokedName)
     || arguments.first.map(CLI.commands.contains) == true
     || (arguments.isEmpty && isatty(STDIN_FILENO) != 0 && isatty(STDOUT_FILENO) != 0)
 

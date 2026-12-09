@@ -2,34 +2,49 @@ import AppKit
 import Darwin
 import Foundation
 
-/// `portier` command line: TUI by default, plus a few quick subcommands for scripting.
+/// `pit` command line: TUI by default, plus a few quick subcommands for scripting.
 enum CLI {
-    static let commands: Set<String> = ["tui", "ls", "list", "kill", "restart", "open", "code", "edit", "app", "help", "-h", "--help", "version", "--version"]
+    /// Long names plus one-letter shortcuts: `pit k 3000`, `pit r 5173 -t`, `pit o 9002`.
+    static let aliases: [String: String] = [
+        "l": "ls", "list": "ls", "k": "kill", "r": "restart", "o": "open",
+        "c": "code", "e": "code", "edit": "code", "a": "app", "-v": "version", "--version": "version",
+        "-h": "help", "--help": "help",
+    ]
+    static let commands: Set<String> = Set(["tui", "ls", "kill", "restart", "open", "code", "app", "help", "version"])
+        .union(aliases.keys)
 
     static func run(_ args: [String]) -> Int32 {
         let rest = Array(args.dropFirst())
-        switch args.first {
+        let command = args.first.map { aliases[$0] ?? $0 }
+        switch command {
         case nil, "tui": return TUI().run()
-        case "ls", "list": return list(json: rest.contains("--json"))
+        case "ls": return list(json: rest.contains("--json"))
         case "kill": return kill(rest)
         case "restart": return restart(rest)
         case "open": return open(rest)
-        case "code", "edit": return edit(rest)
+        case "code": return edit(rest)
         case "app":
-            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "dev.portier.menubar") {
+            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "dev.pitstop.menubar") {
                 NSWorkspace.shared.openApplication(at: url, configuration: .init())
                 Thread.sleep(forTimeInterval: 0.5)
                 return 0
             }
-            err("Portier.app ist nicht installiert (./scripts/build.sh --install)")
+            err("Pitstop.app ist nicht installiert (./scripts/build.sh --install)")
             return 1
-        case "version", "--version":
-            print("portier \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev")")
+        case "version":
+            print("pitstop \(appVersion)")
             return 0
         default:
             usage()
-            return args.first.map { ["help", "-h", "--help"].contains($0) } == true ? 0 : 1
+            return command == "help" ? 0 : 1
         }
+    }
+
+    /// Version from the app bundle, even when started through the `pit` symlink.
+    private static var appVersion: String {
+        let exe = URL(fileURLWithPath: LibProc.executablePath(getpid()))
+        let plist = exe.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Info.plist")
+        return NSDictionary(contentsOf: plist)?["CFBundleShortVersionString"] as? String ?? "dev"
     }
 
     // MARK: Subcommands
@@ -84,13 +99,13 @@ enum CLI {
     }
 
     private static func resolve(_ rest: [String], verb: String) -> (Snapshot, DevTask, ProcInfo?)? {
-        guard let target = rest.first(where: { !$0.hasPrefix("--") }) else {
-            err("Verwendung: portier \(verb) <port|pid>")
+        guard let target = rest.first(where: { !$0.hasPrefix("-") }) else {
+            err("Verwendung: pit \(verb) <port|pid>")
             return nil
         }
         let snap = scan()
         guard let hit = snap.task(for: target) else {
-            err("Nichts gefunden für \(target) – `portier ls` zeigt alle Ports & PIDs")
+            err("Nichts gefunden für \(target) – `pit ls` zeigt alle Ports & PIDs")
             return nil
         }
         return (snap, hit.task, hit.member)
@@ -98,7 +113,7 @@ enum CLI {
 
     private static func kill(_ rest: [String]) -> Int32 {
         guard let (_, task, member) = resolve(rest, verb: "kill") else { return 1 }
-        if rest.contains("--only"), let member {
+        if rest.contains("--only") || rest.contains("-o"), let member {
             let left = ProcessActions.terminate(root: member.pid)
             print(left.isEmpty ? "✓ \(Classifier.label(for: member)) (PID \(member.pid)) beendet" : "✗ läuft noch: \(left)")
             return left.isEmpty ? 0 : 1
@@ -115,7 +130,7 @@ enum CLI {
     private static func restart(_ rest: [String]) -> Int32 {
         guard let (_, task, _) = resolve(rest, verb: "restart") else { return 1 }
         do {
-            if rest.contains("--terminal") {
+            if rest.contains("--terminal") || rest.contains("-t") {
                 try ProcessActions.restartInTerminal(task, terminalBundleID: Settings.terminalBundleID)
                 print("✓ \(task.label) läuft jetzt im Terminal")
             } else {
@@ -132,7 +147,7 @@ enum CLI {
 
     private static func open(_ rest: [String]) -> Int32 {
         guard let target = rest.first, let port = UInt16(target.trimmingCharacters(in: CharacterSet(charactersIn: ":"))) else {
-            err("Verwendung: portier open <port>")
+            err("Verwendung: pit open <port>")
             return 1
         }
         ProcessActions.openInBrowser(port: port)
@@ -162,16 +177,25 @@ enum CLI {
     }
 
     private static func usage() {
-        print("""
-        portier – deine Dev-Prozesse im Griff
-
-          portier                     Live-TUI (Pfeiltasten, ? für alle Shortcuts)
-          portier ls [--json]         alle Dev-Prozesse nach Projekt/Worktree
-          portier kill <port|pid>     ganzen Prozessbaum beenden (--only: nur diesen Prozess)
-          portier restart <port|pid>  neu starten (--terminal: sichtbar im Terminal)
-          portier code <port|pid>     Worktree im Editor öffnen
-          portier open <port>         http://localhost:<port> öffnen
-          portier app                 Menüleisten-App starten
-        """)
+        let tty = isatty(STDOUT_FILENO) != 0
+        func b(_ s: String) -> String { tty ? "\u{1b}[1m\(s)\u{1b}[0m" : s }
+        func d(_ s: String) -> String { tty ? "\u{1b}[38;5;\(Pal.dim)m\(s)\u{1b}[0m" : s }
+        func a(_ s: String) -> String { tty ? "\u{1b}[1;38;5;\(Pal.accent)m\(s)\u{1b}[0m" : s }
+        let rows: [(String, String, String)] = [
+            ("pit", "", "Live-TUI  (? zeigt alle Tasten)"),
+            ("pit ls", "l", "alle Dev-Prozesse  --json"),
+            ("pit kill <port|pid>", "k", "Prozessbaum beenden  -o nur dieser Prozess"),
+            ("pit restart <port|pid>", "r", "neu starten  -t sichtbar im Terminal"),
+            ("pit code <port|pid>", "c", "Worktree im Editor öffnen"),
+            ("pit open <port>", "o", "localhost:<port> im Browser"),
+            ("pit app", "a", "Menüleisten-App starten"),
+        ]
+        var out = "\n  " + a("◆ pitstop") + d("  Boxenstopp für deine Dev-Prozesse") + "\n\n"
+        for (cmd, short, text) in rows {
+            out += "  " + b(cmd.padding(toLength: 24, withPad: " ", startingAt: 0))
+                + a(short.padding(toLength: 3, withPad: " ", startingAt: 0)) + d(text) + "\n"
+        }
+        out += "\n  " + d("z. B.") + "  pit k 3000   pit r 5173 -t   pit o 9002\n"
+        print(out)
     }
 }

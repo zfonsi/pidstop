@@ -12,7 +12,7 @@ struct PopoverView: View {
                 MainPane().transition(.move(edge: .leading).combined(with: .opacity))
             }
         }
-        .frame(width: 480)
+        .frame(width: 580)
         .animation(.spring(duration: 0.28), value: store.showingSettings)
     }
 }
@@ -24,7 +24,7 @@ struct MainPane: View {
     @State private var contentHeight: CGFloat = 200
     @FocusState private var searchFocused: Bool
 
-    private let maxListHeight: CGFloat = 560
+    private let maxListHeight: CGFloat = 620
 
     var body: some View {
         VStack(spacing: 0) {
@@ -55,15 +55,16 @@ struct MainPane: View {
         HStack(spacing: 8) {
             ZStack {
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(LinearGradient(colors: [.indigo, .purple], startPoint: .topLeading, endPoint: .bottomTrailing))
-                Image(systemName: "square.stack.3d.up.fill")
+                    .fill(LinearGradient(colors: [Color(red: 1, green: 0.63, blue: 0.27), Color(red: 0.91, green: 0.2, blue: 0.18)],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                Image(systemName: "stopwatch")
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(.white)
             }
             .frame(width: 24, height: 24)
             VStack(alignment: .leading, spacing: 0) {
-                Text("Portier").font(.system(size: 14, weight: .bold))
-                Text(summary).font(.system(size: 10.5)).foregroundStyle(.secondary).monospacedDigit()
+                Text("Pitstop").font(.system(size: 14, weight: .bold))
+                summary.font(.system(size: 10.5)).monospacedDigit()
             }
             Spacer()
             IconButton(systemName: "arrow.clockwise", help: "Aktualisieren (⌘R)") { store.refresh() }
@@ -78,12 +79,13 @@ struct MainPane: View {
         .padding(.bottom, 8)
     }
 
-    private var summary: String {
+    private var summary: some View {
         let s = store.snapshot
         let orphans = s.tasks.filter { $0.launcher == .orphan }.count
-        var text = "\(s.taskCount) Prozessbäume · \(s.portCount) Ports · \(s.groups.count) Projekte"
-        if orphans > 0 { text += " · \(orphans) verwaist" }
-        return text
+        return HStack(spacing: 0) {
+            Text("\(s.taskCount) laufen · \(s.portCount) Ports").foregroundStyle(.secondary)
+            if orphans > 0 { Text(" · \(orphans) verwaist").foregroundStyle(.orange) }
+        }
     }
 
     private var searchField: some View {
@@ -94,6 +96,7 @@ struct MainPane: View {
                 .font(.system(size: 12))
                 .focused($searchFocused)
                 .onExitCommand { store.search = "" }
+                .onChange(of: store.focusSearchTick) { searchFocused = true }
             if !store.search.isEmpty {
                 Button { store.search = "" } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
@@ -142,10 +145,11 @@ struct MainPane: View {
                 ProgressView().controlSize(.small)
                 Text(busy).font(.system(size: 11)).foregroundStyle(.secondary)
             } else {
-                Text("Scan \(Int(store.snapshot.scanDuration * 1000)) ms")
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(.tertiary)
-                    .monospacedDigit()
+                if let hotkey = store.hotkey {
+                    Text("\(hotkey.display) öffnet Pitstop von überall")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.tertiary)
+                }
             }
             Spacer()
             if store.snapshot.taskCount > 0 {
@@ -154,7 +158,7 @@ struct MainPane: View {
                     store.killAllTasks()
                 }
             }
-            IconButton(systemName: "power", help: "Portier beenden (⌘Q)", hoverTint: .red) { NSApp.terminate(nil) }
+            IconButton(systemName: "power", help: "Pitstop beenden (⌘Q)", hoverTint: .red) { NSApp.terminate(nil) }
                 .keyboardShortcut("q", modifiers: .command)
         }
         .padding(.horizontal, 12)
@@ -176,7 +180,7 @@ struct GroupCard: View {
             header
             if !collapsed {
                 ForEach(Array(group.tasks.enumerated()), id: \.element.id) { index, task in
-                    if index > 0 { Divider().padding(.leading, 50).opacity(0.5) }
+                    if index > 0 { Divider().padding(.leading, 48).opacity(0.4) }
                     TaskRow(task: task)
                 }
             }
@@ -188,8 +192,8 @@ struct GroupCard: View {
             Image(systemName: group.isMisc ? "tray.fill" : (group.isWorktree ? "arrow.triangle.branch" : "folder.fill"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(group.isWorktree ? Color.teal : Color.accentColor)
-                .frame(width: 28, height: 28)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .frame(width: 26, height: 26)
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous)
                     .fill((group.isWorktree ? Color.teal : Color.accentColor).opacity(0.14)))
 
             VStack(alignment: .leading, spacing: 2) {
@@ -222,26 +226,35 @@ struct GroupCard: View {
                 ProgressView().controlSize(.small)
                 Text(busy).font(.system(size: 10.5)).foregroundStyle(.secondary)
             } else {
+                HStack(spacing: 0) {
+                    if !group.isMisc {
+                        AppIconButton(bundleID: store.terminalBundleID,
+                                      help: "Im \(AppCatalog.name(for: store.terminalBundleID)) öffnen") {
+                            store.openTerminal(group.path)
+                        }
+                        IconButton(systemName: "folder", help: "Im Finder zeigen") { store.reveal(group.path) }
+                    }
+                    if group.tasks.count > 1 {
+                        ConfirmButton(systemName: "stop.circle", help: "Alle \(group.tasks.count) Prozessbäume hier beenden") {
+                            store.kill(group: group)
+                        }
+                    }
+                }
+                .opacity(hovering ? 1 : 0)
+                .allowsHitTesting(hovering)
                 if !group.isMisc {
                     AppIconButton(bundleID: store.editorBundleID,
                                   help: "In \(AppCatalog.name(for: store.editorBundleID)) öffnen (code .)") {
                         store.openEditor(group.path)
-                    }
-                    AppIconButton(bundleID: store.terminalBundleID,
-                                  help: "Im \(AppCatalog.name(for: store.terminalBundleID)) öffnen") {
-                        store.openTerminal(group.path)
-                    }
-                    IconButton(systemName: "folder", help: "Im Finder zeigen") { store.reveal(group.path) }
-                }
-                if group.tasks.count > 1 {
-                    ConfirmButton(systemName: "stop.circle", help: "Alle \(group.tasks.count) Prozessbäume hier beenden") {
-                        store.kill(group: group)
                     }
                 }
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovering)
         .contextMenu {
             if !group.isMisc {
                 Button("Pfad kopieren") { store.copy(group.path, label: "Pfad") }
@@ -258,42 +271,60 @@ struct TaskRow: View {
     @EnvironmentObject var store: AppStore
     let task: DevTask
     @State private var hovering = false
+    @State private var showAllPorts = false
+
+    private static let portLimit = 4
+    private var visiblePorts: [PortRef] {
+        showAllPorts || task.ports.count <= Self.portLimit + 1 ? task.ports : Array(task.ports.prefix(Self.portLimit))
+    }
+    private var hiddenPorts: Int { task.ports.count - visiblePorts.count }
 
     private var expanded: Bool { store.expanded.contains(task.id) }
     private var busy: String? { store.busy[task.id] }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top, spacing: 10) {
-                TaskIcon(tags: task.tags, hasPorts: !task.ports.isEmpty)
+            HStack(alignment: .center, spacing: 10) {
+                TaskIcon(tags: task.tags, hasPorts: !task.ports.isEmpty, orphan: task.launcher == .orphan)
                     .opacity(busy == nil ? 1 : 0.4)
 
-                VStack(alignment: .leading, spacing: 5) {
-                    titleLine
-                    if !task.ports.isEmpty {
-                        FlowLayout(spacing: 4, lineSpacing: 4) {
-                            ForEach(task.ports) { port in
-                                PortChip(port: port) { store.activate(port) }
+                VStack(alignment: .leading, spacing: 4) {
+                    FlowLayout(spacing: 5, lineSpacing: 4, leadingMaxWidth: task.ports.isEmpty ? nil : 200) {
+                        titleLine
+                        ForEach(visiblePorts) { port in
+                            PortChip(port: port) { store.activate(port) }
+                        }
+                        if hiddenPorts > 0 {
+                            Button { withAnimation(.spring(duration: 0.25)) { showAllPorts = true } } label: {
+                                Text("+\(hiddenPorts)")
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .foregroundStyle(.secondary)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2.5)
+                                    .background(Capsule().fill(Color.primary.opacity(0.07)))
                             }
+                            .buttonStyle(.plain)
+                            .help(task.ports.dropFirst(visiblePorts.count).map { ":\($0.port)" }.joined(separator: " "))
                         }
                     }
                     metaLine
                 }
 
-                Spacer(minLength: 2)
-                actions
+                Spacer(minLength: 8)
+                trailing
             }
             if expanded && !task.children.isEmpty {
                 ChildList(task: task)
-                    .padding(.leading, 38)
+                    .padding(.leading, 36)
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 9)
+        .padding(.vertical, 8)
         .background(Color.primary.opacity(hovering ? 0.045 : 0))
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovering)
         .contextMenu { menuItems }
     }
 
@@ -302,7 +333,7 @@ struct TaskRow: View {
             if !task.children.isEmpty {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.tertiary)
                     .rotationEffect(.degrees(expanded ? 90 : 0))
             }
             Text(task.label)
@@ -319,30 +350,29 @@ struct TaskRow: View {
     }
 
     private var metaLine: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 6) {
             LauncherBadge(launcher: task.launcher)
             if task.cwdMissing {
                 Pill(text: "Ordner gelöscht", systemName: "trash.fill", tint: .red)
             }
             Text(metaText)
                 .font(.system(size: 10.5))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.tertiary)
                 .lineLimit(1)
                 .monospacedDigit()
         }
     }
 
     private var metaText: String {
-        var parts: [String] = []
-        parts.append(Format.uptime(since: task.root.startTime))
-        parts.append(Format.bytes(task.residentBytes))
-        if task.cpuPercent >= 0.5 { parts.append("CPU " + Format.cpu(task.cpuPercent)) }
-        if !task.tags.isEmpty { parts.append(task.tags.prefix(3).joined(separator: ", ")) }
+        var parts = [Format.bytes(task.residentBytes)]
+        if task.cpuPercent >= 5 { parts.append("CPU " + Format.cpu(task.cpuPercent)) }
+        if let tag = task.tags.first { parts.append(tag) }
         return parts.joined(separator: " · ")
     }
 
+    /// Uptime at rest; the action buttons slide in on hover.
     @ViewBuilder
-    private var actions: some View {
+    private var trailing: some View {
         if let busy {
             HStack(spacing: 6) {
                 ProgressView().controlSize(.small)
@@ -350,30 +380,42 @@ struct TaskRow: View {
             }
             .frame(height: 24)
         } else {
-            HStack(spacing: 0) {
-                if let log = task.logPath {
-                    IconButton(systemName: "doc.text.magnifyingglass", help: "Log ansehen") { store.openLog(log) }
-                }
-                IconButton(systemName: "arrow.clockwise", help: "Neu starten (im Hintergrund, Ausgabe → Log)", hoverTint: .accentColor) {
-                    store.restart(task)
-                }
-                .disabled(task.cwdMissing)
-                IconButton(systemName: "stop.fill", help: "Beenden (ganzer Prozessbaum, \(Format.processes(task.processCount)))", hoverTint: .red, size: 11) {
-                    store.kill(task)
-                }
-                Menu { menuItems } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 26, height: 24)
-                        .contentShape(Rectangle())
-                }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .help("Mehr")
+            ZStack(alignment: .trailing) {
+                Text(Format.uptimeShort(since: task.root.startTime))
+                    .font(.system(size: 11, weight: .medium, design: .rounded))
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .opacity(hovering ? 0 : 1)
+                actions
+                    .opacity(hovering ? 1 : 0)
+                    .allowsHitTesting(hovering)
             }
-            .opacity(hovering ? 1 : 0.75)
+        }
+    }
+
+    private var actions: some View {
+        HStack(spacing: 0) {
+            if let log = task.logPath {
+                IconButton(systemName: "doc.text.magnifyingglass", help: "Log ansehen") { store.openLog(log) }
+            }
+            IconButton(systemName: "arrow.clockwise", help: "Neu starten (im Hintergrund, Ausgabe → Log)", hoverTint: .accentColor) {
+                store.restart(task)
+            }
+            .disabled(task.cwdMissing)
+            IconButton(systemName: "stop.fill", help: "Beenden (ganzer Prozessbaum, \(Format.processes(task.processCount)))", hoverTint: .red, size: 11) {
+                store.kill(task)
+            }
+            Menu { menuItems } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 26, height: 24)
+                    .contentShape(Rectangle())
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("Mehr")
         }
     }
 

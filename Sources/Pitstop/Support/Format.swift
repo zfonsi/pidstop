@@ -49,7 +49,7 @@ enum Format {
         case .agentTool(let n): return n
         case .editor(let n): return n
         case .app(let n): return n
-        case .portier: return "Portier"
+        case .pitstop: return "Pitstop"
         case .orphan: return "verwaist"
         case .gitHook: return "git hook"
         }

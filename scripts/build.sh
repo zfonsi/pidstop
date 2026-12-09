@@ -1,10 +1,10 @@
 #!/bin/bash
-# Baut build/Portier.app (Release). Mit --install wird die App nach ~/Applications kopiert,
-# der `portier`-Befehl verlinkt und die App gestartet.
+# Baut build/Pitstop.app (Release). Mit --install wird die App nach ~/Applications kopiert,
+# der `pit`-Befehl verlinkt und die App gestartet.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP="build/Portier.app"
+APP="build/Pitstop.app"
 
 echo "→ swift build (release)"
 swift build -c release
@@ -19,24 +19,24 @@ fi
 echo "→ Bundle zusammenbauen"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$(swift build -c release --show-bin-path)/Portier" "$APP/Contents/MacOS/Portier"
+cp "$(swift build -c release --show-bin-path)/Pitstop" "$APP/Contents/MacOS/Pitstop"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 codesign --force --sign - --timestamp=none "$APP" >/dev/null
 echo "✓ $APP"
 
 if [ "${1:-}" = "--install" ]; then
-  DEST="$HOME/Applications/Portier.app"
+  DEST="$HOME/Applications/Pitstop.app"
   mkdir -p "$HOME/Applications"
-  pkill -x Portier 2>/dev/null || true
+  pkill -x Pitstop 2>/dev/null && sleep 1 || true
   rm -rf "$DEST"
   cp -R "$APP" "$DEST"
   echo "✓ installiert: $DEST"
 
   for dir in /opt/homebrew/bin /usr/local/bin "$HOME/.local/bin"; do
     if [ -d "$dir" ] && [ -w "$dir" ]; then
-      ln -sf "$DEST/Contents/MacOS/Portier" "$dir/portier"
-      echo "✓ CLI: $dir/portier"
+      ln -sf "$DEST/Contents/MacOS/Pitstop" "$dir/pit"
+      echo "✓ CLI: $dir/pit"
       break
     fi
   done

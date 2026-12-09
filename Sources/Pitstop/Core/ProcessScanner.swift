@@ -162,7 +162,7 @@ final class ProcessScanner: @unchecked Sendable {
         var launcher = detectLauncher(root: root, procs: procs)
         var logPath: String?
         if let managed = options.managedLaunches[root.pid], abs(managed.startedAt.timeIntervalSince(root.startTime)) < 15 {
-            launcher = .portier
+            launcher = .pitstop
             logPath = managed.logPath
         }
 
@@ -189,7 +189,7 @@ final class ProcessScanner: @unchecked Sendable {
         var hops = 0
         while cur > 1, let p = procs[cur], hops < 64 {
             hops += 1
-            if p.pid == myPid { return .portier }
+            if p.pid == myPid { return .pitstop }
             if p.name == "git" { return .gitHook }
             if let agent = Classifier.agentNames[p.name] {
                 return viaShell ? .agent(agent) : .agentTool(agent)
@@ -212,7 +212,7 @@ final class ProcessScanner: @unchecked Sendable {
     private func isHidden(_ task: DevTask, options: ScanOptions) -> Bool {
         if options.hiddenCommands.contains(task.root.commandLine) { return true }
         // Short-lived commands (gh, grep, a build step …) — only show once they stick around.
-        if task.ports.isEmpty, task.launcher != .portier, Date().timeIntervalSince(task.root.startTime) < 8 { return true }
+        if task.ports.isEmpty, task.launcher != .pitstop, Date().timeIntervalSince(task.root.startTime) < 8 { return true }
         switch task.launcher {
         case .gitHook:
             return true

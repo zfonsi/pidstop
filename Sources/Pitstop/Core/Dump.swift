@@ -1,6 +1,6 @@
 import Foundation
 
-/// `Portier --dump` prints what the app would show — handy for debugging the heuristics from a terminal.
+/// `Pitstop --dump` prints what the app would show — handy for debugging the heuristics from a terminal.
 enum Dump {
     static func run() {
         let scanner = ProcessScanner()

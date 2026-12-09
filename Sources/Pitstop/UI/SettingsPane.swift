@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import SwiftUI
 
 struct SettingsPane: View {
@@ -24,6 +25,23 @@ struct SettingsPane: View {
                         appPicker(title: "Terminal", selection: $store.terminalBundleID, apps: AppCatalog.installedTerminals)
                     }
 
+                    section("Tastenkürzel") {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Pitstop von überall öffnen")
+                                if !store.hotkeyAvailable {
+                                    Text("Schon von einer anderen App belegt – nimm ein anderes Kürzel")
+                                        .font(.system(size: 10.5)).foregroundStyle(.red)
+                                } else if store.hotkey == .default {
+                                    Text("Achtung: ersetzt im Finder ⌥⌘P (Pfadleiste)")
+                                        .font(.system(size: 10.5)).foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer(minLength: 8)
+                            ShortcutRecorder()
+                        }
+                    }
+
                     section("Anzeige") {
                         settingToggle("Weitere Listener (Apps mit offenen Ports) zeigen", isOn: $store.showOtherListeners)
                         settingToggle("MCP-Server & Editor-Hilfsprozesse ohne Port zeigen", isOn: $store.showAgentTools)
@@ -38,19 +56,19 @@ struct SettingsPane: View {
                             Image(systemName: "terminal.fill").foregroundStyle(.secondary)
                             if let cliPath {
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text("portier").font(.system(size: 12, weight: .semibold, design: .monospaced))
+                                    Text("pit").font(.system(size: 12, weight: .semibold, design: .monospaced))
                                     Text(Format.abbreviate(cliPath)).font(.system(size: 10.5, design: .monospaced)).foregroundStyle(.secondary)
                                 }
                                 Spacer()
                                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                             } else {
-                                Text("Live-TUI im Terminal mit `portier` starten")
+                                Text("Live-TUI im Terminal mit `pit` starten")
                                     .font(.system(size: 11.5))
                                 Spacer()
                                 Button("Installieren") {
                                     do {
                                         cliPath = try CLIInstaller.install()
-                                        store.show("`portier` installiert in \(Format.abbreviate(cliPath ?? ""))")
+                                        store.show("`pit` installiert in \(Format.abbreviate(cliPath ?? ""))")
                                     } catch {
                                         store.show(error.localizedDescription, error: true)
                                     }
@@ -81,7 +99,7 @@ struct SettingsPane: View {
                         HStack {
                             Button("Log-Ordner öffnen") { NSWorkspace.shared.open(Paths.logs) }
                             Spacer()
-                            Text("Portier \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev")")
+                            Text("Pitstop \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev")")
                                 .font(.system(size: 10.5))
                                 .foregroundStyle(.tertiary)
                         }
@@ -92,7 +110,7 @@ struct SettingsPane: View {
                 .controlSize(.small)
                 .padding(14)
             }
-            .frame(height: 470)
+            .frame(height: 520)
         }
     }
 
@@ -144,7 +162,7 @@ struct SettingsPane: View {
     }
 }
 
-/// Puts a `portier` symlink pointing at this binary somewhere on the PATH.
+/// Puts a `pit` symlink pointing at this binary somewhere on the PATH.
 enum CLIInstaller {
     static let candidates = ["/opt/homebrew/bin", "/usr/local/bin", Classifier.home + "/.local/bin"]
 
@@ -154,9 +172,9 @@ enum CLIInstaller {
 
     static func installedPath() -> String? {
         for dir in candidates {
-            let link = dir + "/portier"
+            let link = dir + "/pit"
             if let dest = try? FileManager.default.destinationOfSymbolicLink(atPath: link),
-               (dest as NSString).resolvingSymlinksInPath == executable || dest.hasSuffix("Portier.app/Contents/MacOS/Portier") {
+               (dest as NSString).resolvingSymlinksInPath == executable || dest.hasSuffix("Pitstop.app/Contents/MacOS/Pitstop") {
                 return link
             }
         }
@@ -171,12 +189,77 @@ enum CLIInstaller {
                 try? fm.createDirectory(atPath: dir, withIntermediateDirectories: true)
             }
             guard fm.fileExists(atPath: dir, isDirectory: &isDir), isDir.boolValue, fm.isWritableFile(atPath: dir) else { continue }
-            let link = dir + "/portier"
+            let link = dir + "/pit"
             if (try? fm.destinationOfSymbolicLink(atPath: link)) != nil { try fm.removeItem(atPath: link) }
             guard !fm.fileExists(atPath: link) else { continue } // a real file we must not overwrite
             try fm.createSymbolicLink(atPath: link, withDestinationPath: executable)
             return link
         }
         throw ActionError.spawnFailed("Kein beschreibbarer Ordner im PATH gefunden")
+    }
+}
+
+/// Click, then press a key combination. ⎋ cancels, ⌫ switches the shortcut off.
+struct ShortcutRecorder: View {
+    @EnvironmentObject var store: AppStore
+    @State private var recording = false
+    @State private var monitor: Any?
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Button(action: { recording ? stop() : start() }) {
+                Text(recording ? "Kürzel drücken …" : (store.hotkey?.display ?? "Aus"))
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(recording ? Color.accentColor : (store.hotkey == nil ? .secondary : .primary))
+                    .frame(minWidth: 70)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(recording ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.07)))
+                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .strokeBorder(recording ? Color.accentColor : .clear, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .help(recording ? "⎋ abbrechen · ⌫ ausschalten" : "Klicken und neues Kürzel drücken")
+            if store.hotkey != nil && !recording {
+                IconButton(systemName: "xmark.circle.fill", help: "Kürzel ausschalten", size: 11) { store.hotkey = nil }
+            } else if store.hotkey == nil && !recording {
+                IconButton(systemName: "arrow.uturn.backward", help: "Zurück auf ⌥⌘P", size: 11) { store.hotkey = .default }
+            }
+        }
+        .onDisappear { stop() }
+    }
+
+    private func start() {
+        recording = true
+        GlobalHotKey.shared.unregister()   // so pressing the current combo gets recorded instead of toggling
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            let mods = event.modifierFlags.intersection(Shortcut.relevantModifiers)
+            switch Int(event.keyCode) {
+            case kVK_Escape where mods.isEmpty:
+                stop()
+            case kVK_Delete where mods.isEmpty, kVK_ForwardDelete where mods.isEmpty:
+                store.hotkey = nil
+                stop()
+            default:
+                let shortcut = Shortcut(keyCode: UInt32(event.keyCode), modifiers: mods)
+                // Plain letters would fire while typing anywhere — require ⌘, ⌥ or ⌃ (F-keys are fine alone).
+                guard shortcut.isFunctionKey || !mods.subtracting(.shift).isEmpty else {
+                    NSSound.beep()
+                    return nil
+                }
+                store.hotkey = shortcut
+                stop()
+            }
+            return nil
+        }
+    }
+
+    private func stop() {
+        guard recording || monitor != nil else { return }
+        recording = false
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+        store.applyHotkey()
     }
 }

@@ -149,12 +149,12 @@ enum KeyParser {
 
 /// 256-color palette used by the TUI.
 enum Pal {
-    static let accent = 141, accentBg = 99, blue = 75, purple = 177, orange = 215, warn = 214
+    static let accent = 209, accentBg = 202, blue = 75, purple = 177, orange = 215, warn = 214
     static let green = 114, red = 203, pink = 211, teal = 80, yellow = 222, dim = 245, faint = 239
-    static let selBg = 236, text = 252
+    static let selBg = 236, text = 252, border = 239, muted = 242, modalBg = 235
 }
 
-struct Style {
+struct Style: Equatable {
     var fg: Int?
     var bg: Int?
     var bold = false
@@ -231,5 +231,128 @@ extension String {
         let t = truncatedTail(n)
         let pad = String(repeating: " ", count: max(0, n - t.count))
         return right ? pad + t : t + pad
+    }
+}
+
+// MARK: - Screen buffer
+
+struct Rect {
+    var x: Int, y: Int, w: Int, h: Int
+    func contains(_ px: Int, _ py: Int) -> Bool { px >= x && px < x + w && py >= y && py < y + h }
+}
+
+/// A full-screen cell buffer: panels, boxes and overlays are drawn into it, then flushed in one write.
+struct Canvas {
+    struct Cell: Equatable {
+        var ch: Character = " "
+        var style = Style.plain
+    }
+
+    let width: Int
+    let height: Int
+    private var cells: [Cell]
+
+    init(width: Int, height: Int) {
+        self.width = width
+        self.height = height
+        cells = Array(repeating: Cell(), count: width * height)
+    }
+
+    /// Writes one character; a style without background keeps the cell's current background.
+    mutating func put(_ x: Int, _ y: Int, _ ch: Character, _ style: Style = .plain) {
+        guard x >= 0, y >= 0, x < width, y < height else { return }
+        var st = style
+        if st.bg == nil { st.bg = cells[y * width + x].style.bg }
+        cells[y * width + x] = Cell(ch: ch, style: st)
+    }
+
+    /// Draws text clipped to `limit` columns (ending in … when cut). Returns the column after it.
+    @discardableResult
+    mutating func text(_ x: Int, _ y: Int, _ s: String, _ style: Style = .plain, max limit: Int? = nil) -> Int {
+        let room = min(limit ?? (width - x), width - x)
+        guard room > 0, !s.isEmpty else { return x }
+        var chars = Array(s)
+        if chars.count > room { chars = Array(chars.prefix(room - 1)) + ["…"] }
+        for (i, c) in chars.enumerated() { put(x + i, y, c, style) }
+        return x + chars.count
+    }
+
+    @discardableResult
+    mutating func line(_ x: Int, _ y: Int, _ l: Line, max limit: Int) -> Int {
+        var cx = x
+        for (t, st) in l.segments {
+            let room = x + limit - cx
+            guard room > 0 else { break }
+            cx = text(cx, y, t, st, max: room)
+        }
+        return cx
+    }
+
+    /// Right-aligns `l` so that it ends just before column `right`.
+    mutating func lineRight(_ right: Int, _ y: Int, _ l: Line) {
+        line(right - l.width, y, l, max: l.width)
+    }
+
+    mutating func fill(_ r: Rect, bg: Int?) {
+        for y in max(0, r.y)..<min(height, r.y + r.h) {
+            for x in max(0, r.x)..<min(width, r.x + r.w) {
+                cells[y * width + x] = Cell(ch: " ", style: Style(bg: bg))
+            }
+        }
+    }
+
+    /// Rounded box with an optional title on the left and a caption on the right of the top border.
+    mutating func box(_ r: Rect, color: Int, title: Line? = nil, caption: Line? = nil) {
+        guard r.w >= 4, r.h >= 2 else { return }
+        let st = Style.fg(color)
+        let right = r.x + r.w - 1, bottom = r.y + r.h - 1
+        for x in r.x...right {
+            put(x, r.y, "─", st)
+            put(x, bottom, "─", st)
+        }
+        for y in r.y...bottom {
+            put(r.x, y, "│", st)
+            put(right, y, "│", st)
+        }
+        put(r.x, r.y, "╭", st); put(right, r.y, "╮", st)
+        put(r.x, bottom, "╰", st); put(right, bottom, "╯", st)
+
+        var captionStart = right - 1
+        if let caption, caption.width > 0, r.w > caption.width + 12 {
+            captionStart = right - 2 - caption.width   // "… ─ caption ─╮"
+            put(captionStart - 1, r.y, " ")
+            line(captionStart, r.y, caption, max: caption.width)
+            put(right - 2, r.y, " ")
+        }
+        if let title, title.width > 0 {
+            let room = captionStart - (r.x + 3) - 2
+            guard room > 2 else { return }
+            put(r.x + 2, r.y, " ")
+            let end = line(r.x + 3, r.y, title, max: room)
+            put(end, r.y, " ")
+        }
+    }
+
+    /// Fades everything (used behind dialogs).
+    mutating func dim() {
+        for i in cells.indices { cells[i].style = Style(fg: 238) }
+    }
+
+    func render() -> String {
+        var out = "\u{1b}[?2026h"
+        for y in 0..<height {
+            out += "\u{1b}[\(y + 1);1H"
+            var last: Style?
+            for x in 0..<width {
+                let cell = cells[y * width + x]
+                if cell.style != last {
+                    out += cell.style.sgr(baseBg: nil)
+                    last = cell.style
+                }
+                out.append(cell.ch)
+            }
+            out += "\u{1b}[0m"
+        }
+        return out + "\u{1b}[?2026l"
     }
 }

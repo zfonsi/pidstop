@@ -18,7 +18,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
-            let image = NSImage(systemSymbolName: "square.stack.3d.up.fill", accessibilityDescription: "Portier")
+            let image = NSImage(systemSymbolName: "stopwatch", accessibilityDescription: "Pitstop")?
+                .withSymbolConfiguration(.init(pointSize: 14, weight: .semibold))
             image?.isTemplate = true
             button.image = image
             button.imagePosition = .imageLeading
@@ -40,6 +41,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             .sink { [weak self] snap in self?.updateButton(snap) }
             .store(in: &cancellables)
         store.start()
+
+        GlobalHotKey.shared.onPress = { [weak self] in self?.togglePopover(focusSearch: true) }
+        store.applyHotkey()
 
         if CommandLine.arguments.contains("--window") { showDebugWindow() }
         if let idx = CommandLine.arguments.firstIndex(of: "--snapshot"), idx + 1 < CommandLine.arguments.count {
@@ -93,7 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let hosting = NSHostingController(rootView: PopoverView().environmentObject(store))
         hosting.sizingOptions = [.preferredContentSize]
         let window = NSWindow(contentViewController: hosting)
-        window.title = "Portier"
+        window.title = "Pitstop"
         window.styleMask = [.titled, .closable, .fullSizeContentView]
         window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false
@@ -116,16 +120,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             showContextMenu()
             return
         }
+        togglePopover(focusSearch: false)
+    }
+
+    private func togglePopover(focusSearch: Bool) {
+        guard let button = statusItem.button else { return }
         if popover.isShown {
-            popover.performClose(sender)
-        } else {
-            MainActor.assumeIsolated {
-                store.isVisible = true
-                store.refresh()
-            }
-            NSApp.activate(ignoringOtherApps: true)
-            popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
-            popover.contentViewController?.view.window?.makeKey()
+            popover.performClose(nil)
+            return
+        }
+        MainActor.assumeIsolated {
+            store.isVisible = true
+            store.refresh()
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        popover.contentViewController?.view.window?.makeKey()
+        if focusSearch {
+            MainActor.assumeIsolated { store.focusSearchTick += 1 }
         }
     }
 
@@ -133,7 +145,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let menu = NSMenu()
         menu.addItem(withTitle: "Aktualisieren", action: #selector(refreshNow), keyEquivalent: "r").target = self
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Portier beenden", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: "Pitstop beenden", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         statusItem.menu = menu
         statusItem.button?.performClick(nil)
         statusItem.menu = nil
