@@ -2,7 +2,7 @@ import AppKit
 import Darwin
 import Foundation
 
-/// Full-screen, live-updating terminal UI (`pit`).
+/// Full-screen, live-updating terminal UI (`pid`).
 final class TUI {
     // MARK: Types
 
@@ -41,8 +41,8 @@ final class TUI {
 
     private let term = Terminal()
     private let scanner = ProcessScanner()
-    private let scanQueue = DispatchQueue(label: "pitstop.tui.scan", qos: .userInitiated)
-    private let workQueue = DispatchQueue(label: "pitstop.tui.work", qos: .userInitiated, attributes: .concurrent)
+    private let scanQueue = DispatchQueue(label: "pidstop.tui.scan", qos: .userInitiated)
+    private let workQueue = DispatchQueue(label: "pidstop.tui.work", qos: .userInitiated, attributes: .concurrent)
     private let lock = NSLock()
     private var inbox: [Message] = []
     private var wake: [Int32] = [-1, -1]
@@ -72,7 +72,7 @@ final class TUI {
     private var settingsPanel: SettingsPanel?
     private var lastLogCheck = Date.distantPast
     private let sampler = SystemSampler()
-    private let statsQueue = DispatchQueue(label: "pitstop.tui.stats", qos: .utility)
+    private let statsQueue = DispatchQueue(label: "pidstop.tui.stats", qos: .utility)
     private var statsTimer: DispatchSourceTimer?
     private var history = SystemHistory(capacity: 300)
     private var statsChip: Range<Int>?
@@ -89,7 +89,7 @@ final class TUI {
 
     func run() -> Int32 {
         guard isatty(STDIN_FILENO) != 0, isatty(STDOUT_FILENO) != 0 else {
-            FileHandle.standardError.write(Data("pit: die TUI braucht ein interaktives Terminal – probier `pit ls`\n".utf8))
+            FileHandle.standardError.write(Data("pid: die TUI braucht ein interaktives Terminal – probier `pid ls`\n".utf8))
             return 1
         }
         pipe(&wake)
@@ -745,7 +745,7 @@ final class TUI {
         let orphans = s.tasks.filter { $0.launcher == .orphan }.count
         var left = Line()
         left.add(" ")
-        left.add(" ◆ pitstop ", Style(fg: 231, bg: Pal.accentBg, bold: true))
+        left.add(" ◆ pidstop ", Style(fg: 231, bg: Pal.accentBg, bold: true))
         left.add("   ")
         left.add("\(s.taskCount)", .fg(255, bold: true))
         left.add(" laufen", .fg(Pal.dim))
@@ -1353,7 +1353,7 @@ final class TUI {
         case .terminal(let n): return (n, Pal.dim)
         case .editorTerminal(let n), .editor(let n): return (n, Pal.blue)
         case .app(let n): return (n, Pal.dim)
-        case .pitstop: return ("◆ Pitstop", Pal.green)
+        case .pidstop: return ("◆ Pidstop", Pal.green)
         case .gitHook: return ("git", Pal.dim)
         }
     }

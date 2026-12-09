@@ -58,8 +58,8 @@ final class AppStore: ObservableObject {
     var isVisible = false { didSet { schedule() } }
 
     private let scanner = ProcessScanner()
-    private let scanQueue = DispatchQueue(label: "pitstop.scan", qos: .userInitiated)
-    private let actionQueue = DispatchQueue(label: "pitstop.actions", qos: .userInitiated, attributes: .concurrent)
+    private let scanQueue = DispatchQueue(label: "pidstop.scan", qos: .userInitiated)
+    private let actionQueue = DispatchQueue(label: "pidstop.actions", qos: .userInitiated, attributes: .concurrent)
     private var timer: Timer?
     private var toastTask: DispatchWorkItem?
 
@@ -93,7 +93,7 @@ final class AppStore: ObservableObject {
         }
     }
 
-    /// `pit` writes the same settings (hidden commands, sort, editor …) — pick up its changes.
+    /// `pid` writes the same settings (hidden commands, sort, editor …) — pick up its changes.
     func syncFromSettings() {
         if editorBundleID != Settings.editorBundleID { editorBundleID = Settings.editorBundleID }
         if terminalBundleID != Settings.terminalBundleID { terminalBundleID = Settings.terminalBundleID }

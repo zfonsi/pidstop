@@ -2,9 +2,9 @@ import AppKit
 import Darwin
 import Foundation
 
-/// `pit` command line: TUI by default, plus a few quick subcommands for scripting.
+/// `pid` command line: TUI by default, plus a few quick subcommands for scripting.
 enum CLI {
-    /// Long names plus one-letter shortcuts: `pit k 3000`, `pit r 5173 -t`, `pit o 9002`.
+    /// Long names plus one-letter shortcuts: `pid k 3000`, `pid r 5173 -t`, `pid o 9002`.
     static let aliases: [String: String] = [
         "l": "ls", "list": "ls", "k": "kill", "r": "restart", "o": "open",
         "c": "code", "e": "code", "edit": "code", "a": "app", "-v": "version", "--version": "version",
@@ -24,15 +24,15 @@ enum CLI {
         case "open": return open(rest)
         case "code": return edit(rest)
         case "app":
-            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "dev.pitstop.menubar") {
+            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "dev.pidstop.menubar") {
                 NSWorkspace.shared.openApplication(at: url, configuration: .init())
                 Thread.sleep(forTimeInterval: 0.5)
                 return 0
             }
-            err("Pitstop.app ist nicht installiert (./scripts/build.sh --install)")
+            err("Pidstop.app ist nicht installiert (./scripts/build.sh --install)")
             return 1
         case "version":
-            print("pitstop \(appVersion)")
+            print("pidstop \(appVersion)")
             return 0
         default:
             usage()
@@ -40,7 +40,7 @@ enum CLI {
         }
     }
 
-    /// Version from the app bundle, even when started through the `pit` symlink.
+    /// Version from the app bundle, even when started through the `pid` symlink.
     private static var appVersion: String {
         let exe = URL(fileURLWithPath: LibProc.executablePath(getpid()))
         let plist = exe.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Info.plist")
@@ -101,12 +101,12 @@ enum CLI {
 
     private static func resolve(_ rest: [String], verb: String) -> (Snapshot, DevTask, ProcInfo?)? {
         guard let target = rest.first(where: { !$0.hasPrefix("-") }) else {
-            err("Verwendung: pit \(verb) <port|pid>")
+            err("Verwendung: pid \(verb) <port|pid>")
             return nil
         }
         let snap = scan()
         guard let hit = snap.task(for: target) else {
-            err("Nichts gefunden für \(target) – `pit ls` zeigt alle Ports & PIDs")
+            err("Nichts gefunden für \(target) – `pid ls` zeigt alle Ports & PIDs")
             return nil
         }
         return (snap, hit.task, hit.member)
@@ -148,7 +148,7 @@ enum CLI {
 
     private static func open(_ rest: [String]) -> Int32 {
         guard let target = rest.first, let port = UInt16(target.trimmingCharacters(in: CharacterSet(charactersIn: ":"))) else {
-            err("Verwendung: pit open <port>")
+            err("Verwendung: pid open <port>")
             return 1
         }
         ProcessActions.openInBrowser(port: port)
@@ -183,20 +183,20 @@ enum CLI {
         func d(_ s: String) -> String { tty ? "\u{1b}[38;5;\(Pal.dim)m\(s)\u{1b}[0m" : s }
         func a(_ s: String) -> String { tty ? "\u{1b}[1;38;5;\(Pal.accent)m\(s)\u{1b}[0m" : s }
         let rows: [(String, String, String)] = [
-            ("pit", "", "Live-TUI  (? zeigt alle Tasten)"),
-            ("pit ls", "l", "alle Dev-Prozesse  --json"),
-            ("pit kill <port|pid>", "k", "Prozessbaum beenden  -o nur dieser Prozess"),
-            ("pit restart <port|pid>", "r", "neu starten  -t sichtbar im Terminal"),
-            ("pit code <port|pid>", "c", "Worktree im Editor öffnen"),
-            ("pit open <port>", "o", "localhost:<port> im Browser"),
-            ("pit app", "a", "Menüleisten-App starten"),
+            ("pid", "", "Live-TUI  (? zeigt alle Tasten)"),
+            ("pid ls", "l", "alle Dev-Prozesse  --json"),
+            ("pid kill <port|pid>", "k", "Prozessbaum beenden  -o nur dieser Prozess"),
+            ("pid restart <port|pid>", "r", "neu starten  -t sichtbar im Terminal"),
+            ("pid code <port|pid>", "c", "Worktree im Editor öffnen"),
+            ("pid open <port>", "o", "localhost:<port> im Browser"),
+            ("pid app", "a", "Menüleisten-App starten"),
         ]
-        var out = "\n  " + a("◆ pitstop") + d("  Boxenstopp für deine Dev-Prozesse") + "\n\n"
+        var out = "\n  " + a("◆ pidstop") + d("  Boxenstopp für deine Dev-Prozesse") + "\n\n"
         for (cmd, short, text) in rows {
             out += "  " + b(cmd.padding(toLength: 24, withPad: " ", startingAt: 0))
                 + a(short.padding(toLength: 3, withPad: " ", startingAt: 0)) + d(text) + "\n"
         }
-        out += "\n  " + d("z. B.") + "  pit k 3000   pit r 5173 -t   pit o 9002\n"
+        out += "\n  " + d("z. B.") + "  pid k 3000   pid r 5173 -t   pid o 9002\n"
         print(out)
     }
 }

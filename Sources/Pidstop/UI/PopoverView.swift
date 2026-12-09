@@ -77,7 +77,7 @@ struct MainPane: View {
             }
             .frame(width: 24, height: 24)
             VStack(alignment: .leading, spacing: 0) {
-                Text("Pitstop").font(.system(size: 14, weight: .bold))
+                Text("Pidstop").font(.system(size: 14, weight: .bold))
                 summary.font(.system(size: 10.5)).monospacedDigit()
             }
             Spacer()
@@ -170,7 +170,7 @@ struct MainPane: View {
                                  ("x", "beenden"), ("esc", "schließen")])
             } else {
                 if let hotkey = store.hotkey {
-                    Text("\(hotkey.display) öffnet Pitstop · ↓ für Tastatursteuerung")
+                    Text("\(hotkey.display) öffnet Pidstop · ↓ für Tastatursteuerung")
                         .font(.system(size: 10.5))
                         .foregroundStyle(.tertiary)
                 }
@@ -182,7 +182,7 @@ struct MainPane: View {
                     store.killAllTasks()
                 }
             }
-            IconButton(systemName: "power", help: "Pitstop beenden (⌘Q)", hoverTint: .red) { NSApp.terminate(nil) }
+            IconButton(systemName: "power", help: "Pidstop beenden (⌘Q)", hoverTint: .red) { NSApp.terminate(nil) }
                 .keyboardShortcut("q", modifiers: .command)
         }
         .padding(.horizontal, 12)

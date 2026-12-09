@@ -164,11 +164,11 @@ struct LogPanel {
             text = [
                 ("„\(name)“ schreibt direkt in ein Terminal (\(where_) · \(tty.replacingOccurrences(of: "/dev/", with: ""))).", .fg(255, bold: true)),
                 ("Diese Ausgabe gibt macOS nur an das Terminal-Fenster weiter –", .fg(Pal.text)),
-                ("mitlesen kann Pitstop sie nicht, ohne den Prozess neu zu starten.", .fg(Pal.text)),
+                ("mitlesen kann Pidstop sie nicht, ohne den Prozess neu zu starten.", .fg(Pal.text)),
             ]
         default:
             text = [
-                ("„\(name)“ schreibt seine Ausgabe nirgendwohin, wo Pitstop sie lesen kann.", .fg(255, bold: true)),
+                ("„\(name)“ schreibt seine Ausgabe nirgendwohin, wo Pidstop sie lesen kann.", .fg(255, bold: true)),
                 ("stdout geht nach /dev/null, in eine Pipe oder einen Socket. Manche Dienste", .fg(Pal.text)),
                 ("(z. B. Datenbanken) schreiben stattdessen in ein eigenes Logfile.", .fg(Pal.text)),
             ]

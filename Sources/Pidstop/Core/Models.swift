@@ -46,7 +46,7 @@ enum Launcher: Hashable, Sendable {
     case agentTool(String)    // e.g. an MCP server spawned directly by an agent
     case editor(String)       // spawned by an editor's extension host
     case app(String)
-    case pitstop
+    case pidstop
     case orphan
     case gitHook
 }
@@ -85,7 +85,7 @@ struct ProjectGroup: Sendable, Identifiable {
     var isMisc: Bool { path.isEmpty }
 }
 
-/// How projects are ordered — shared by the popover, the TUI and `pit ls`.
+/// How projects are ordered — shared by the popover, the TUI and `pid ls`.
 enum GroupSort: String, CaseIterable, Sendable {
     case nameAscending, nameDescending, longestRunning, newest
 
@@ -225,7 +225,7 @@ struct ScanOptions: Sendable {
     var managedLaunches: [pid_t: ManagedLaunch] = [:]
 }
 
-/// A process Pitstop (re)started itself — we know its log file.
+/// A process Pidstop (re)started itself — we know its log file.
 struct ManagedLaunch: Codable, Sendable, Hashable {
     let logPath: String
     let startedAt: Date

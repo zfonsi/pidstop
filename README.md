@@ -1,8 +1,11 @@
-# Pitstop
+# Pidstop
 
 Deine Dev-Prozesse im Griff – als **Menüleisten-App** und als **Live-TUI im Terminal**.
+Der Boxenstopp für deine PIDs: reinschauen, aufräumen, neu starten, weiterfahren.
 
-Pitstop findet alle laufenden Dev-Server, Watcher, Datenbanken und Tunnel, fasst sie zu Prozessbäumen
+![Pidstop in der Menüleiste](docs/popover.png)
+
+Pidstop findet alle laufenden Dev-Server, Watcher, Datenbanken und Tunnel, fasst sie zu Prozessbäumen
 zusammen (z. B. `pnpm dev` → vite + API + redis + mongo + minio = **ein** Eintrag mit allen Ports) und
 gruppiert sie nach **Git-Repo bzw. Worktree** inkl. Branch.
 
@@ -21,11 +24,15 @@ Keine externen Abhängigkeiten: nur Swift, SwiftUI, AppKit und die macOS-Kernel-
 
 ## Installieren
 
+Voraussetzungen: macOS 14 oder neuer und Swift 6 (Xcode oder die Command Line Tools: `xcode-select --install`).
+
 ```bash
+git clone https://github.com/zfonsi/pidstop.git
+cd pidstop
 ./scripts/build.sh --install
 ```
 
-Baut `Pitstop.app`, kopiert sie nach `~/Applications`, legt den `pit`-Befehl an
+Baut `Pidstop.app`, kopiert sie nach `~/Applications`, legt den `pid`-Befehl an
 (`/opt/homebrew/bin`, `/usr/local/bin` oder `~/.local/bin`) und startet die App.
 „Beim Login starten“ gibt's in den Einstellungen (Zahnrad im Popover).
 
@@ -34,19 +41,19 @@ Baut `Pitstop.app`, kopiert sie nach `~/Applications`, legt den `pit`-Befehl an
 ![TUI](docs/tui.png)
 
 ```bash
-pit                 # Live-TUI (? zeigt alle Tasten)
-pit l   [--json]    # ls:      Liste nach Projekt/Worktree
-pit k 3000          # kill:    Prozessbaum hinter Port 3000 beenden (-o: nur der eine Prozess)
-pit r 5173 [-t]     # restart: neu starten (-t: sichtbar im Terminal)
-pit c 9002          # code:    Worktree hinter Port 9002 im Editor öffnen
-pit o 9002          # open:    http://localhost:9002 öffnen
+pid                 # Live-TUI (? zeigt alle Tasten)
+pid l   [--json]    # ls:      Liste nach Projekt/Worktree
+pid k 3000          # kill:    Prozessbaum hinter Port 3000 beenden (-o: nur der eine Prozess)
+pid r 5173 [-t]     # restart: neu starten (-t: sichtbar im Terminal)
+pid c 9002          # code:    Worktree hinter Port 9002 im Editor öffnen
+pid o 9002          # open:    http://localhost:9002 öffnen
 ```
 
 TUI-Shortcuts: `↑↓`/`jk` wählen · `⏎` auf/zu · `o` Browser · `1-9` n-ter Port · `e` Editor · `t` Terminal ·
 `r` Neustart · `R` Neustart im Terminal · `x` beenden · `X` alle beenden · `l` Ausgabe · `,` Einstellungen · `z` alle Projekte auf/zu ·
 `Tab`/`⇧Tab` nächstes/voriges Projekt · `s` sortieren (A–Z, Z–A, Laufzeit, neueste) · `m` Systemauslastung · `/` Suche · `a` weitere Listener · `q` Ende.
 
-Die Sortierung gilt für TUI, Popover und `pit l` gemeinsam.
+Die Sortierung gilt für TUI, Popover und `pid l` gemeinsam.
 Maus (Klick, Scrollrad) funktioniert auch.
 
 ### Einstellungen in der TUI
@@ -59,8 +66,8 @@ Einstellungen; was du in einem änderst, übernimmt das andere beim nächsten Ak
 
 `l` zeigt die Ausgabe des gewählten Prozesses live, mit Farben, zum Zurückscrollen (`↑↓`, `G` springt ans Ende,
 `o` öffnet sie mit `tail -F` im Terminal). Das klappt für alles, dessen stdout in eine Datei geht: von Claude Code
-gestartete Server, `nohup`, `cmd > dev.log` und alles, was Pitstop neu gestartet hat. Läuft ein Prozess direkt in
-einem Terminal-Fenster, gibt macOS die Ausgabe nur dorthin – dann bietet Pitstop an, ihn mit Log neu zu starten.
+gestartete Server, `nohup`, `cmd > dev.log` und alles, was Pidstop neu gestartet hat. Läuft ein Prozess direkt in
+einem Terminal-Fenster, gibt macOS die Ausgabe nur dorthin – dann bietet Pidstop an, ihn mit Log neu zu starten.
 
 ### Popover per Tastatur
 
@@ -88,14 +95,22 @@ getrennt, wie im CPU-Verlauf der Aktivitätsanzeige. Gemessen wird jede Sekunde,
 | `Core/SystemStats.swift` | CPU je Kern, GPU (IOKit), Speicher wie in der Aktivitätsanzeige, Netzwerk |
 | `Core/ProcessActions.swift` | Beenden, Neustart (`posix_spawn` mit eigener Session + Log), Editor/Terminal/Browser öffnen |
 | `App/`, `UI/` | Menüleisten-Item, Popover (SwiftUI) |
-| `CLI/` | `pit`-Befehl und TUI (ANSI + termios, ohne Libraries) |
+| `CLI/` | `pid`-Befehl und TUI (ANSI + termios, ohne Libraries) |
 
-Logs von neu gestarteten Prozessen: `~/Library/Logs/Pitstop/`.
+Logs von neu gestarteten Prozessen: `~/Library/Logs/Pidstop/`.
 
 ### Dev-Helfer
 
 ```bash
-swift build && .build/debug/Pitstop --dump               # Scan-Ergebnis als Text
-.build/debug/Pitstop --app --window                       # Popover zusätzlich als Fenster
-.build/debug/Pitstop --app --snapshot /tmp/ui.png [--expand-first|--settings|--search foo]
+swift build && .build/debug/Pidstop --dump               # Scan-Ergebnis als Text
+.build/debug/Pidstop --app --window                       # Popover zusätzlich als Fenster
+.build/debug/Pidstop --app --snapshot /tmp/ui.png [--expand-first|--settings|--search foo]
+.build/debug/Pidstop --demo                               # TUI mit erfundenen Projekten (auch --app, l)
 ```
+
+`--demo` zeigt erfundene Projekte statt der echten Prozesse – gedacht für Screenshots. Beenden und Neustarten
+sind dabei gesperrt.
+
+## Lizenz
+
+[MIT](LICENSE)

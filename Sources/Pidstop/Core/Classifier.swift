@@ -11,7 +11,7 @@ enum Classifier {
         "claude", "codex", "gemini", "opencode", "cursor-agent", "aider", "amp",
         "tmux", "screen", "zellij", "vim", "nvim", "vi", "emacs", "nano", "less", "more", "man",
         "top", "htop", "btop", "sudo", "caffeinate", "git", "ssh-agent", "gpg-agent", "mosh-client",
-        "watch", "Pitstop", "script",
+        "watch", "Pidstop", "script",
     ]
 
     /// Only interesting when they actually hold a listening port (e.g. ssh tunnels).

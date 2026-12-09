@@ -50,6 +50,7 @@ enum ProcessActions {
     /// SIGTERM the whole tree, escalate to SIGKILL after `grace` seconds. Blocks; call off the main thread.
     @discardableResult
     static func terminate(root: pid_t, knownMembers: [pid_t] = [], grace: TimeInterval = 3) -> [pid_t] {
+        guard !Demo.isActive else { return [] }   // demo PIDs may belong to real processes
         var pids = liveTree(root)
         for m in knownMembers where !pids.contains(m) && isRunning(m) { pids.append(m) }
         guard !pids.isEmpty else { return [] }
@@ -64,6 +65,7 @@ enum ProcessActions {
     }
 
     static func terminate(pids: [pid_t], grace: TimeInterval = 3) -> [pid_t] {
+        guard !Demo.isActive else { return [] }
         for pid in pids { kill(pid, SIGTERM) }
         if waitUntilGone(pids, timeout: grace) { return [] }
         let left = pids.filter(isRunning)
@@ -99,6 +101,7 @@ enum ProcessActions {
     }
 
     static func launchSpec(for task: DevTask) throws -> LaunchSpec {
+        if Demo.isActive { throw ActionError.spawnFailed("im Demo-Modus deaktiviert") }
         var buffer: [UInt8] = []
         guard let args = LibProc.arguments(task.root.pid, includeEnvironment: true, buffer: &buffer), !args.argv.isEmpty else {
             throw ActionError.noArguments
@@ -138,7 +141,7 @@ enum ProcessActions {
     @discardableResult
     static func launch(_ spec: LaunchSpec) throws -> pid_t {
         let logURL = Paths.logs.appendingPathComponent("\(Paths.slug(spec.label))-\(Paths.timestamp()).log")
-        let header = "[Pitstop] \(Date()) · \(spec.cwd)\n[Pitstop] \(spec.argv.joined(separator: " "))\n\n"
+        let header = "[Pidstop] \(Date()) · \(spec.cwd)\n[Pidstop] \(spec.argv.joined(separator: " "))\n\n"
         try? header.write(to: logURL, atomically: true, encoding: .utf8)
 
         let pid = try spawnDetached(spec, logPath: logURL.path)
@@ -199,9 +202,9 @@ enum ProcessActions {
             script += "export \(key)=\(shellQuote(value))\n"
         }
         script += "clear\nprintf '\\e]0;%s\\a' \(shellQuote(spec.label))\n"
-        script += "echo \"\\033[2m[Pitstop] \(Format.abbreviate(spec.cwd).replacingOccurrences(of: "\"", with: "")) \\033[0m\"\n"
+        script += "echo \"\\033[2m[Pidstop] \(Format.abbreviate(spec.cwd).replacingOccurrences(of: "\"", with: "")) \\033[0m\"\n"
         script += argv.map(shellQuote).joined(separator: " ") + "\n"
-        script += "echo \"\\n\\033[2m[Pitstop] Prozess beendet (Exit $?) – Shell bleibt offen.\\033[0m\"\n"
+        script += "echo \"\\n\\033[2m[Pidstop] Prozess beendet (Exit $?) – Shell bleibt offen.\\033[0m\"\n"
         script += "exec \"${SHELL:-/bin/zsh}\" -l\n"
         try runInTerminal(script: script, name: spec.label, terminalBundleID: terminalBundleID)
     }
@@ -274,7 +277,7 @@ enum ProcessActions {
 
 enum Paths {
     static let support: URL = {
-        let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Pitstop")
+        let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Pidstop")
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }()
@@ -286,7 +289,7 @@ enum Paths {
     }()
 
     static let logs: URL = {
-        let url = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0].appendingPathComponent("Logs/Pitstop")
+        let url = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0].appendingPathComponent("Logs/Pidstop")
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }()

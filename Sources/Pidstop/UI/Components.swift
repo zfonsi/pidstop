@@ -248,9 +248,9 @@ struct LauncherBadge: View {
             quiet(n, "puzzlepiece.extension")
         case .app(let n):
             quiet(n, "app")
-        case .pitstop:
-            quiet("Pitstop", "stopwatch", tint: .green)
-                .help("Von Pitstop neu gestartet – Ausgabe landet in einer Log-Datei")
+        case .pidstop:
+            quiet("Pidstop", "stopwatch", tint: .green)
+                .help("Von Pidstop neu gestartet – Ausgabe landet in einer Log-Datei")
         case .gitHook:
             quiet("git", "arrow.triangle.branch")
         }

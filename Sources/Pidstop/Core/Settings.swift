@@ -46,9 +46,19 @@ enum AppCatalog {
     }
 }
 
-/// Preferences shared by the menu bar app and the `pit` CLI.
+/// Preferences shared by the menu bar app and the `pid` CLI.
 enum Settings {
-    static let suiteName = "dev.pitstop.menubar"
+    static let suiteName = "dev.pidstop.menubar"
+    /// Domain from before the rename (Pitstop → Pidstop).
+    static let legacySuiteName = "dev.pitstop.menubar"
+
+    /// One-time copy of the old settings (hotkey, hidden commands, sort …) into the new domain.
+    static func migrateLegacySettings() {
+        let ud = UserDefaults.standard
+        guard ud.persistentDomain(forName: suiteName)?.isEmpty ?? true,
+              let old = ud.persistentDomain(forName: legacySuiteName), !old.isEmpty else { return }
+        ud.setPersistentDomain(old, forName: suiteName)
+    }
     /// Inside the app bundle `.standard` already is this domain; the bare CLI binary needs the suite.
     static let defaults: UserDefaults = Bundle.main.bundleIdentifier == suiteName
         ? .standard

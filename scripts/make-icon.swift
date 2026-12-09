@@ -1,4 +1,4 @@
-// Renders the Pitstop app icon (Resources/AppIcon.icns) — run via scripts/build.sh.
+// Renders the Pidstop app icon (Resources/AppIcon.icns) — run via scripts/build.sh.
 // Usage: swift scripts/make-icon.swift <iconset-dir> [preview.png]
 import AppKit
 

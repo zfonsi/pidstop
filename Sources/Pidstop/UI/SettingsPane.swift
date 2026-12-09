@@ -28,7 +28,7 @@ struct SettingsPane: View {
                     section("Tastenkürzel") {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Pitstop von überall öffnen")
+                                Text("Pidstop von überall öffnen")
                                 if !store.hotkeyAvailable {
                                     Text("Schon von einer anderen App belegt – nimm ein anderes Kürzel")
                                         .font(.system(size: 10.5)).foregroundStyle(.red)
@@ -56,19 +56,19 @@ struct SettingsPane: View {
                             Image(systemName: "terminal.fill").foregroundStyle(.secondary)
                             if let cliPath {
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text("pit").font(.system(size: 12, weight: .semibold, design: .monospaced))
+                                    Text("pid").font(.system(size: 12, weight: .semibold, design: .monospaced))
                                     Text(Format.abbreviate(cliPath)).font(.system(size: 10.5, design: .monospaced)).foregroundStyle(.secondary)
                                 }
                                 Spacer()
                                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                             } else {
-                                Text("Live-TUI im Terminal mit `pit` starten")
+                                Text("Live-TUI im Terminal mit `pid` starten")
                                     .font(.system(size: 11.5))
                                 Spacer()
                                 Button("Installieren") {
                                     do {
                                         cliPath = try CLIInstaller.install()
-                                        store.show("`pit` installiert in \(Format.abbreviate(cliPath ?? ""))")
+                                        store.show("`pid` installiert in \(Format.abbreviate(cliPath ?? ""))")
                                     } catch {
                                         store.show(error.localizedDescription, error: true)
                                     }
@@ -99,7 +99,7 @@ struct SettingsPane: View {
                         HStack {
                             Button("Log-Ordner öffnen") { NSWorkspace.shared.open(Paths.logs) }
                             Spacer()
-                            Text("Pitstop \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev")")
+                            Text("Pidstop \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev")")
                                 .font(.system(size: 10.5))
                                 .foregroundStyle(.tertiary)
                         }
@@ -162,7 +162,7 @@ struct SettingsPane: View {
     }
 }
 
-/// Puts a `pit` symlink pointing at this binary somewhere on the PATH.
+/// Puts a `pid` symlink pointing at this binary somewhere on the PATH.
 enum CLIInstaller {
     static let candidates = ["/opt/homebrew/bin", "/usr/local/bin", Classifier.home + "/.local/bin"]
 
@@ -172,9 +172,9 @@ enum CLIInstaller {
 
     static func installedPath() -> String? {
         for dir in candidates {
-            let link = dir + "/pit"
+            let link = dir + "/pid"
             if let dest = try? FileManager.default.destinationOfSymbolicLink(atPath: link),
-               (dest as NSString).resolvingSymlinksInPath == executable || dest.hasSuffix("Pitstop.app/Contents/MacOS/Pitstop") {
+               (dest as NSString).resolvingSymlinksInPath == executable || dest.hasSuffix("Pidstop.app/Contents/MacOS/Pidstop") {
                 return link
             }
         }
@@ -189,7 +189,7 @@ enum CLIInstaller {
                 try? fm.createDirectory(atPath: dir, withIntermediateDirectories: true)
             }
             guard fm.fileExists(atPath: dir, isDirectory: &isDir), isDir.boolValue, fm.isWritableFile(atPath: dir) else { continue }
-            let link = dir + "/pit"
+            let link = dir + "/pid"
             if (try? fm.destinationOfSymbolicLink(atPath: link)) != nil { try fm.removeItem(atPath: link) }
             guard !fm.fileExists(atPath: link) else { continue } // a real file we must not overwrite
             try fm.createSymbolicLink(atPath: link, withDestinationPath: executable)
