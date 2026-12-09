@@ -69,6 +69,7 @@ final class TUI {
     private var showHelp = false
     private var showStats = false
     private var logPanel: LogPanel?
+    private var settingsPanel: SettingsPanel?
     private var lastLogCheck = Date.distantPast
     private let sampler = SystemSampler()
     private let statsQueue = DispatchQueue(label: "pitstop.tui.stats", qos: .utility)
@@ -296,6 +297,19 @@ final class TUI {
             }
             return
         }
+        if settingsPanel != nil {
+            if case .ctrl("c") = key { running = false; return }
+            switch settingsPanel?.handle(key) ?? .none {
+            case .none: break
+            case .close: settingsPanel = nil
+            case .changed(let message):
+                setStatus(message)
+                sort = Settings.groupSort
+                lastScan = .distantPast     // hidden commands / helper processes change the scan
+                rebuild()
+            }
+            return
+        }
         if logPanel != nil {
             if case .ctrl("c") = key { running = false; return }
             switch logPanel?.handle(key) ?? .none {
@@ -347,6 +361,8 @@ final class TUI {
         case .right: expand(true)
         case .left: expand(false)
         case .tab: jumpGroup(1)
+        case .backtab: jumpGroup(-1)
+        case .char(","): settingsPanel = SettingsPanel()
         case .char("z"): toggleAllGroups()
         case .char("s"): cycleSort()
         case .char("m"): showStats = true
@@ -405,7 +421,9 @@ final class TUI {
             if case .group = rows[i].kind { select(i); return }
             i += dir
         }
-        if let first = rows.firstIndex(where: { if case .group = $0.kind { return true } else { return false } }) { select(first) }
+        // wrap around: past the last project → first, before the first → last
+        let isGroup: (Row) -> Bool = { if case .group = $0.kind { return true } else { return false } }
+        if let wrap = dir > 0 ? rows.firstIndex(where: isGroup) : rows.lastIndex(where: isGroup) { select(wrap) }
     }
 
     private func toggle() {
@@ -669,7 +687,7 @@ final class TUI {
     private func hideSelected() {
         guard let row = selectedRow, case .task(let t, _) = row.kind else { return }
         Settings.hiddenCommands.append(t.root.commandLine)
-        setStatus("„\(t.label)“ ausgeblendet (in der Menüleisten-App wieder einblendbar)")
+        setStatus("„\(t.label)“ ausgeblendet – unter , (Einstellungen) wieder einblendbar")
         lastScan = .distantPast
     }
 
@@ -705,6 +723,9 @@ final class TUI {
         } else if showHelp {
             c.dim()
             drawHelp(&c)
+        } else if settingsPanel != nil {
+            c.dim()
+            settingsPanel?.draw(&c)
         } else if logPanel != nil {
             c.dim()
             logPanel?.draw(&c)
@@ -804,7 +825,7 @@ final class TUI {
             c.line(0, y, line, max: W)
             return
         }
-        let global: [(String, String)] = [("↑↓", "wählen"), ("⏎", "auf/zu"), ("z", "alle auf/zu"), ("s", "sortieren"), ("m", "System"), ("/", "suchen"), ("?", "alle Tasten"), ("q", "beenden")]
+        let global: [(String, String)] = [("↑↓", "wählen"), ("⏎", "auf/zu"), ("z", "alle auf/zu"), ("s", "sortieren"), ("m", "System"), ("/", "suchen"), (",", "Einstellungen"), ("?", "alle Tasten"), ("q", "beenden")]
         for (key, label) in (contextual ? hints() : global) {
             if line.width + key.count + label.count + 4 > W { break }
             line.add(key, .fg(Pal.accent, bold: true))
@@ -1274,8 +1295,8 @@ final class TUI {
     private func drawHelp(_ c: inout Canvas) {
         let nav: [(String, String)] = [
             ("↑↓  j k", "auswählen"), ("⏎  ␣", "auf-/zuklappen"), ("← →", "zu- / aufklappen"), ("z", "alle Projekte auf/zu"), ("s", "sortieren (A–Z, Laufzeit …)"), ("m", "CPU, GPU & Speicher"),
-            ("Tab", "nächstes Projekt"), ("/", "suchen"), ("a", "weitere Listener"),
-            ("Ctrl-R", "sofort neu scannen"), ("Maus", "klicken & scrollen"), ("q", "TUI beenden"),
+            ("Tab ⇧Tab", "nächstes / voriges Projekt"), ("/", "suchen"), ("a", "weitere Listener"),
+            (",", "Einstellungen & Ausgeblendete"), ("Ctrl-R", "sofort neu scannen"), ("Maus", "klicken & scrollen"), ("q", "TUI beenden"),
         ]
         let act: [(String, String)] = [
             ("o", "im Browser öffnen"), ("1 … 9", "n-ten Port öffnen"), ("e", "im Editor öffnen"),

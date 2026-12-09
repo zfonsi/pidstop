@@ -108,6 +108,11 @@ enum GroupSort: String, CaseIterable, Sendable {
         }
     }
 
+    var previous: GroupSort {
+        let all = Self.allCases
+        return all[(all.firstIndex(of: self)! + all.count - 1) % all.count]
+    }
+
     var next: GroupSort {
         let all = Self.allCases
         return all[(all.firstIndex(of: self)! + 1) % all.count]

@@ -69,7 +69,7 @@ final class Terminal {
 
 enum Key: Equatable {
     case up, down, left, right, pageUp, pageDown, home, end
-    case enter, escape, backspace, tab, delete
+    case enter, escape, backspace, tab, backtab, delete
     case char(Character)
     case ctrl(Character)
     case mouse(button: Int, x: Int, y: Int, press: Bool)
@@ -139,7 +139,7 @@ enum KeyParser {
         case ("5", "~"): return .pageUp
         case ("6", "~"): return .pageDown
         case ("3", "~"): return .delete
-        case (_, "Z"): return .tab
+        case (_, "Z"): return .backtab     // Shift-Tab
         default: return .escape
         }
     }

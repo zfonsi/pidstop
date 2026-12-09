@@ -13,7 +13,7 @@ struct KillRequest: Identifiable {
 /// Selection ids: "g:<group id>" for project headers, "t:<task id>" for processes.
 extension AppStore {
     private enum NavKey: Equatable {
-        case up, down, left, right, enter, space, escape, tab, delete
+        case up, down, left, right, enter, space, escape, tab, backtab, delete
         case char(Character)
     }
 
@@ -25,7 +25,7 @@ extension AppStore {
         case 124: return .right
         case 36, 76: return .enter
         case 53: return .escape
-        case 48: return .tab
+        case 48: return e.modifierFlags.contains(.shift) ? .backtab : .tab
         case 51, 117: return .delete
         case 49: return .space
         default: return e.characters?.first.map { .char($0) }
@@ -62,7 +62,8 @@ extension AppStore {
         switch key {
         case .up, .char("k"): moveSelection(-1)
         case .down, .char("j"): moveSelection(1)
-        case .tab: jumpToNextGroup()
+        case .tab: jumpToGroup(1)
+        case .backtab: jumpToGroup(-1)
         case .left: collapseSelection()
         case .right: expandSelection()
         case .enter, .space: toggleSelection()
@@ -75,6 +76,8 @@ extension AppStore {
             killRequest = KillRequest(title: "Alle \(count) Dev-Prozesse beenden?", detail: "in \(snapshot.groups.count) Projekten") { [weak self] in
                 self?.killAllTasks()
             }
+        case .char(","):
+            showingSettings = true
         case .char("/"):
             focusSearchTick += 1
         case .char("q"):
@@ -135,7 +138,8 @@ extension AppStore {
         }
     }
 
-    private func jumpToNextGroup() {
+    /// Tab / Shift-Tab: next / previous project header, wrapping around.
+    private func jumpToGroup(_ dir: Int) {
         let ids = navigationIDs.filter { $0.hasPrefix("g:") }
         guard !ids.isEmpty else { return }
         let currentGroup: String? = {
@@ -145,8 +149,13 @@ extension AppStore {
             case nil: return nil
             }
         }()
-        let i = currentGroup.flatMap { ids.firstIndex(of: $0) } ?? -1
-        selection = ids[(i + 1) % ids.count]
+        guard let i = currentGroup.flatMap({ ids.firstIndex(of: $0) }) else {
+            selection = dir > 0 ? ids.first : ids.last
+            return
+        }
+        // from a process, Shift-Tab first goes to its own project header
+        if dir < 0, case .task? = resolvedSelection { selection = ids[i]; return }
+        selection = ids[((i + dir) % ids.count + ids.count) % ids.count]
     }
 
     private func collapseSelection() {

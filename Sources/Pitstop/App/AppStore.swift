@@ -78,6 +78,7 @@ final class AppStore: ObservableObject {
     }
 
     func refresh() {
+        syncFromSettings()
         guard !isScanning else { return }
         isScanning = true
         let options = Settings.scanOptions()
@@ -90,6 +91,16 @@ final class AppStore: ObservableObject {
                 self.isScanning = false
             }
         }
+    }
+
+    /// `pit` writes the same settings (hidden commands, sort, editor …) — pick up its changes.
+    func syncFromSettings() {
+        if editorBundleID != Settings.editorBundleID { editorBundleID = Settings.editorBundleID }
+        if terminalBundleID != Settings.terminalBundleID { terminalBundleID = Settings.terminalBundleID }
+        if showOtherListeners != Settings.showOtherListeners { showOtherListeners = Settings.showOtherListeners }
+        if showAgentTools != Settings.showAgentTools { showAgentTools = Settings.showAgentTools }
+        if hiddenCommands != Settings.hiddenCommands { hiddenCommands = Settings.hiddenCommands }
+        if groupSort != Settings.groupSort { groupSort = Settings.groupSort }
     }
 
     // MARK: Derived

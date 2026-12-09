@@ -43,11 +43,17 @@ pit o 9002          # open:    http://localhost:9002 öffnen
 ```
 
 TUI-Shortcuts: `↑↓`/`jk` wählen · `⏎` auf/zu · `o` Browser · `1-9` n-ter Port · `e` Editor · `t` Terminal ·
-`r` Neustart · `R` Neustart im Terminal · `x` beenden · `X` alle beenden · `l` Ausgabe · `z` alle Projekte auf/zu ·
-`s` sortieren (A–Z, Z–A, Laufzeit, neueste) · `m` Systemauslastung · `/` Suche · `a` weitere Listener · `q` Ende.
+`r` Neustart · `R` Neustart im Terminal · `x` beenden · `X` alle beenden · `l` Ausgabe · `,` Einstellungen · `z` alle Projekte auf/zu ·
+`Tab`/`⇧Tab` nächstes/voriges Projekt · `s` sortieren (A–Z, Z–A, Laufzeit, neueste) · `m` Systemauslastung · `/` Suche · `a` weitere Listener · `q` Ende.
 
 Die Sortierung gilt für TUI, Popover und `pit l` gemeinsam.
 Maus (Klick, Scrollrad) funktioniert auch.
+
+### Einstellungen in der TUI
+
+`,` öffnet die Einstellungen: Editor, Terminal, Sortierung, weitere Listener und Hilfsprozesse (`← →` ändern) sowie
+alle ausgeblendeten Befehle – `⏎` blendet den gewählten wieder ein. TUI und Menüleisten-App teilen sich die
+Einstellungen; was du in einem änderst, übernimmt das andere beim nächsten Aktualisieren.
 
 ### Ausgabe mitlesen
 
@@ -58,8 +64,8 @@ einem Terminal-Fenster, gibt macOS die Ausgabe nur dorthin – dann bietet Pitst
 
 ### Popover per Tastatur
 
-`↓` springt aus der Suche in die Liste, `↑↓` wählen, `← →` klappen zu/auf, `Tab` springt zum nächsten Projekt.
-Dann gelten dieselben Tasten wie in der TUI (`o`, `1-9`, `e`, `t`, `f`, `r`, `R`, `x`, `l`, `c`, `p`, `z`, `s`, `/`).
+`↓` springt aus der Suche in die Liste, `↑↓` wählen, `← →` klappen zu/auf, `Tab`/`⇧Tab` springt zum nächsten/vorigen Projekt.
+Dann gelten dieselben Tasten wie in der TUI (`o`, `1-9`, `e`, `t`, `f`, `r`, `R`, `x`, `l`, `c`, `p`, `z`, `s`, `/`, `,`).
 `x` fragt nach (`← →` wählen, `⏎` bestätigen), `esc` schließt das Popover.
 
 ### Systemauslastung

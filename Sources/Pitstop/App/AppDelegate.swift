@@ -84,17 +84,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             }
             // simulated key presses, e.g. --keys down,down,left,x,right — exercises KeyboardNavigation
             if let i = args.firstIndex(of: "--keys"), i + 1 < args.count {
-                let codes: [String: UInt16] = ["down": 125, "up": 126, "left": 123, "right": 124, "enter": 36, "esc": 53, "tab": 48]
+                let codes: [String: UInt16] = ["down": 125, "up": 126, "left": 123, "right": 124, "enter": 36, "esc": 53, "tab": 48, "backtab": 48]
                 var searchFocused = args.contains("--search-focused")
                 for token in args[i + 1].split(separator: ",").map(String.init) {
                     let code = codes[token] ?? 0
-                    let chars = codes[token] == nil ? token : ""
-                    guard let ev = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+                    let chars = token == "comma" ? "," : (codes[token] == nil ? token : "")
+                    guard let ev = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: token == "backtab" ? .shift : [], timestamp: 0, windowNumber: 0,
                                                     context: nil, characters: chars, charactersIgnoringModifiers: chars,
                                                     isARepeat: false, keyCode: code) else { continue }
                     let handled = store.handleKey(ev, searchFocused: searchFocused)
                     if handled, ["down", "enter", "tab"].contains(token) { searchFocused = false }
-                    print("key \(token): \(handled ? "handled" : "→ Suchfeld") · Auswahl \(store.selection ?? "–") · Bestätigung \(store.killRequest?.title ?? "–")")
+                    print("key \(token): \(handled ? "handled" : "→ Suchfeld") · Auswahl \(store.selection ?? "–") · Bestätigung \(store.killRequest?.title ?? "–") · Einstellungen \(store.showingSettings ? "offen" : "zu")")
                 }
             }
             if args.contains("--kill-confirm") {
@@ -171,9 +171,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
         MainActor.assumeIsolated {
             store.isVisible = true
-            // `pit` may have changed the sort order in the meantime
-            if store.groupSort != Settings.groupSort { store.groupSort = Settings.groupSort }
-            store.refresh()
+            store.refresh()   // also picks up settings changed in `pit`
         }
         NSApp.activate()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
