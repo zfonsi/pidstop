@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var cancellables = Set<AnyCancellable>()
     /// Watches clicks in other apps / on the desktop while the popover is open.
     private var outsideClickMonitor: Any?
+    private var keyMonitor: Any?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         MainActor.assumeIsolated { setUp() }
@@ -61,7 +62,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     /// Dev aid: renders the popover UI into a PNG (no screen-recording permission needed), then quits.
-    /// Extra flags: --expand-first, --others, --settings, --search <text>, --collapse-all, --sort <mode>, --dark
+    /// Extra flags: --expand-first, --others, --settings, --search <text>, --collapse-all, --sort <mode>, --select <n>, --kill-confirm, --dark
     @MainActor
     private func renderSnapshot(to path: String) {
         let args = CommandLine.arguments
@@ -77,6 +78,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             let savedCollapsed = Settings.collapsedGroups
             let savedSort = Settings.groupSort
             if args.contains("--collapse-all") { store.toggleAllGroups() }
+            if let i = args.firstIndex(of: "--select"), i + 1 < args.count, let n = Int(args[i + 1]) {
+                let ids = store.navigationIDs
+                if ids.indices.contains(n) { store.selection = ids[n] }
+            }
+            // simulated key presses, e.g. --keys down,down,left,x,right — exercises KeyboardNavigation
+            if let i = args.firstIndex(of: "--keys"), i + 1 < args.count {
+                let codes: [String: UInt16] = ["down": 125, "up": 126, "left": 123, "right": 124, "enter": 36, "esc": 53, "tab": 48]
+                var searchFocused = args.contains("--search-focused")
+                for token in args[i + 1].split(separator: ",").map(String.init) {
+                    let code = codes[token] ?? 0
+                    let chars = codes[token] == nil ? token : ""
+                    guard let ev = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+                                                    context: nil, characters: chars, charactersIgnoringModifiers: chars,
+                                                    isARepeat: false, keyCode: code) else { continue }
+                    let handled = store.handleKey(ev, searchFocused: searchFocused)
+                    if handled, ["down", "enter", "tab"].contains(token) { searchFocused = false }
+                    print("key \(token): \(handled ? "handled" : "→ Suchfeld") · Auswahl \(store.selection ?? "–") · Bestätigung \(store.killRequest?.title ?? "–")")
+                }
+            }
+            if args.contains("--kill-confirm") {
+                store.killRequest = KillRequest(title: "„pnpm dev“ beenden?", detail: "4 Prozesse · :3000 :6379 :8000 :9000") {}
+            }
             if let i = args.firstIndex(of: "--sort"), i + 1 < args.count, let mode = GroupSort(rawValue: args[i + 1]) {
                 store.groupSort = mode
             }
@@ -156,6 +179,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
         startOutsideClickMonitor()
+        startKeyMonitor()
         if focusSearch {
             MainActor.assumeIsolated { store.focusSearchTick += 1 }
         }
@@ -185,6 +209,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
     }
 
+    /// Arrow keys, shortcuts and esc while the popover is open (see KeyboardNavigation.swift).
+    private func startKeyMonitor() {
+        stopKeyMonitor()
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, self.popover.isShown,
+                  let window = self.popover.contentViewController?.view.window, event.window === window else { return event }
+            let searchFocused = window.firstResponder is NSTextView    // the search field's field editor
+            let handled = MainActor.assumeIsolated { self.store.handleKey(event, searchFocused: searchFocused) }
+            return handled ? nil : event
+        }
+    }
+
+    private func stopKeyMonitor() {
+        if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
+        keyMonitor = nil
+    }
+
     private func stopOutsideClickMonitor() {
         if let outsideClickMonitor { NSEvent.removeMonitor(outsideClickMonitor) }
         outsideClickMonitor = nil
@@ -192,9 +233,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     func popoverDidClose(_ notification: Notification) {
         stopOutsideClickMonitor()
+        stopKeyMonitor()
         MainActor.assumeIsolated {
             store.isVisible = false
             store.search = ""
+            store.selection = nil
+            store.killRequest = nil
         }
     }
 }

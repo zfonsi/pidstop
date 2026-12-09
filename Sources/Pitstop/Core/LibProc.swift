@@ -56,6 +56,30 @@ enum LibProc {
         }
     }
 
+    enum OutputTarget: Equatable {
+        case file(String)        // stdout/stderr redirected into a file → readable
+        case terminal(String)    // a tty: the output only exists in that terminal window
+        case none                // /dev/null, a pipe or a socket
+    }
+
+    /// Where a process writes its stdout (or stderr, if stdout isn't a file).
+    static func output(_ pid: pid_t) -> OutputTarget {
+        var terminal: String?
+        for fd in [Int32(1), 2] {
+            var info = vnode_fdinfowithpath()
+            let size = Int32(MemoryLayout<vnode_fdinfowithpath>.size)
+            guard proc_pidfdinfo(pid, fd, PROC_PIDFDVNODEPATHINFO, &info, size) == size else { continue }
+            let path = withUnsafeBytes(of: &info.pvip.vip_path) { raw -> String in
+                guard let base = raw.baseAddress else { return "" }
+                return String(cString: base.assumingMemoryBound(to: CChar.self))
+            }
+            let type = mode_t(info.pvip.vip_vi.vi_stat.vst_mode) & S_IFMT
+            if type == S_IFREG, !path.isEmpty { return .file(path) }
+            if type == S_IFCHR, path.hasPrefix("/dev/tty") { terminal = path }
+        }
+        return terminal.map { .terminal($0) } ?? .none
+    }
+
     static func taskInfo(_ pid: pid_t) -> proc_taskinfo? {
         var info = proc_taskinfo()
         let size = Int32(MemoryLayout<proc_taskinfo>.size)

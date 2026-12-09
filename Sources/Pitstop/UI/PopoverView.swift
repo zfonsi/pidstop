@@ -30,6 +30,12 @@ struct MainPane: View {
         VStack(spacing: 0) {
             header
             searchField
+            if let request = store.killRequest {
+                KillConfirmBar(request: request)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 8)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
             if let toast = store.toast {
                 ToastView(toast: toast)
                     .padding(.horizontal, 12)
@@ -37,16 +43,24 @@ struct MainPane: View {
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
             Divider().opacity(0.6)
-            ScrollView {
-                list
-                    .padding(12)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    list
+                        .padding(12)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                }
+                .onChange(of: store.selection) { _, id in
+                    guard let id else { return }
+                    withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(id) }
+                }
             }
             .frame(height: min(max(contentHeight, 120), maxListHeight))
             Divider().opacity(0.6)
             footer
         }
         .animation(.easeOut(duration: 0.2), value: store.toast)
+        .animation(.easeOut(duration: 0.18), value: store.killRequest?.id)
+        .onChange(of: store.blurSearchTick) { searchFocused = false }
     }
 
     // MARK: Header
@@ -151,9 +165,12 @@ struct MainPane: View {
             if let busy = store.busy["__all__"] {
                 ProgressView().controlSize(.small)
                 Text(busy).font(.system(size: 11)).foregroundStyle(.secondary)
+            } else if store.selection != nil {
+                KeyHints(items: [("↑↓", "wählen"), ("o", "öffnen"), ("e", "Editor"), ("r", "Neustart"),
+                                 ("x", "beenden"), ("esc", "schließen")])
             } else {
                 if let hotkey = store.hotkey {
-                    Text("\(hotkey.display) öffnet Pitstop von überall")
+                    Text("\(hotkey.display) öffnet Pitstop · ↓ für Tastatursteuerung")
                         .font(.system(size: 10.5))
                         .foregroundStyle(.tertiary)
                 }
@@ -170,6 +187,65 @@ struct MainPane: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
+    }
+}
+
+/// Inline confirmation for keyboard kills: ← → choose, ⏎ confirm, esc cancel — or click.
+struct KillConfirmBar: View {
+    @EnvironmentObject var store: AppStore
+    let request: KillRequest
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "stop.circle.fill")
+                .font(.system(size: 18))
+                .foregroundStyle(.red)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(request.title).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                Text(request.detail).font(.system(size: 10.5)).foregroundStyle(.secondary).lineLimit(1)
+                Text("← → wählen · ⏎ bestätigen · y sofort · esc abbrechen")
+                    .font(.system(size: 9.5)).foregroundStyle(.tertiary)
+            }
+            Spacer(minLength: 8)
+            choice("Beenden", index: 0) { store.confirmKill() }
+            choice("Abbrechen", index: 1) { store.cancelKill() }
+        }
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.red.opacity(0.09)))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.red.opacity(0.35)))
+    }
+
+    private func choice(_ title: String, index: Int, action: @escaping () -> Void) -> some View {
+        let active = store.killChoice == index
+        return Button(action: action) {
+            Text(title)
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(active ? Color.white : Color.primary)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 5)
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(active ? (index == 0 ? Color.red : Color.gray) : Color.primary.opacity(0.08)))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// "↑↓ wählen  ⏎ auf/zu …" in the footer while navigating with the keyboard.
+struct KeyHints: View {
+    let items: [(String, String)]
+
+    var body: some View {
+        HStack(spacing: 9) {
+            ForEach(items, id: \.0) { key, label in
+                HStack(spacing: 3) {
+                    Text(key).font(.system(size: 10, weight: .bold, design: .rounded)).foregroundStyle(.secondary)
+                    Text(label).font(.system(size: 10)).foregroundStyle(.tertiary)
+                }
+                .fixedSize()
+            }
+        }
+        .lineLimit(1)
     }
 }
 
@@ -211,10 +287,16 @@ struct GroupCard: View {
     @State private var hovering = false
 
     private var collapsed: Bool { store.collapsedGroups.contains(group.id) && store.search.isEmpty }
+    private var selected: Bool { store.selection == "g:" + group.id }
 
     var body: some View {
         SectionCard {
             header
+                .background(selected ? Color.accentColor.opacity(0.16) : .clear)
+                .overlay(alignment: .leading) {
+                    if selected { Capsule().fill(Color.accentColor).frame(width: 3).padding(.vertical, 6) }
+                }
+                .id("g:" + group.id)
             if !collapsed {
                 ForEach(Array(group.tasks.enumerated()), id: \.element.id) { index, task in
                     if index > 0 { Divider().padding(.leading, 66).opacity(0.4) }
@@ -286,8 +368,8 @@ struct GroupCard: View {
                         }
                     }
                 }
-                .opacity(hovering ? 1 : 0)
-                .allowsHitTesting(hovering)
+                .opacity(hovering || selected ? 1 : 0)
+                .allowsHitTesting(hovering || selected)
                 if !group.isMisc {
                     AppIconButton(bundleID: store.editorBundleID,
                                   help: "In \(AppCatalog.name(for: store.editorBundleID)) öffnen (code .)") {
@@ -329,6 +411,8 @@ struct TaskRow: View {
 
     private var expanded: Bool { store.expanded.contains(task.id) }
     private var busy: String? { store.busy[task.id] }
+    private var selected: Bool { store.selection == "t:" + task.id }
+    private var showActions: Bool { hovering || selected }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -370,7 +454,11 @@ struct TaskRow: View {
         .padding(.leading, 12 + indent)
         .padding(.trailing, 12)
         .padding(.vertical, 8)
-        .background(Color.primary.opacity(hovering ? 0.045 : 0))
+        .background(selected ? Color.accentColor.opacity(0.16) : Color.primary.opacity(hovering ? 0.045 : 0))
+        .overlay(alignment: .leading) {
+            if selected { Capsule().fill(Color.accentColor).frame(width: 3).padding(.vertical, 6) }
+        }
+        .id("t:" + task.id)
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
@@ -434,19 +522,16 @@ struct TaskRow: View {
                     .font(.system(size: 11, weight: .medium, design: .rounded))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
-                    .opacity(hovering ? 0 : 1)
+                    .opacity(showActions ? 0 : 1)
                 actions
-                    .opacity(hovering ? 1 : 0)
-                    .allowsHitTesting(hovering)
+                    .opacity(showActions ? 1 : 0)
+                    .allowsHitTesting(showActions)
             }
         }
     }
 
     private var actions: some View {
         HStack(spacing: 0) {
-            if let log = task.logPath {
-                IconButton(systemName: "doc.text.magnifyingglass", help: "Log ansehen") { store.openLog(log) }
-            }
             IconButton(systemName: "arrow.clockwise", help: "Neu starten (im Hintergrund, Ausgabe → Log)", hoverTint: .accentColor) {
                 store.restart(task)
             }
@@ -475,7 +560,7 @@ struct TaskRow: View {
         Divider()
         Button("Neu starten") { store.restart(task) }
         Button("Im Terminal neu starten (Live-Ausgabe)") { store.restartInTerminal(task) }
-        if let log = task.logPath { Button("Log ansehen") { store.openLog(log) } }
+        if let log = task.logPath { Button("Ausgabe ansehen (l)") { store.openLog(log) } }
         Button("Beenden") { store.kill(task) }
         Divider()
         Button("Befehl kopieren") { store.copy(task.root.commandLine, label: "Befehl") }

@@ -67,7 +67,7 @@ enum CLI {
                             "ports": t.ports.map { ["port": Int($0.port), "pid": Int($0.pid), "owner": $0.ownerLabel] },
                             "startedAt": ISO8601DateFormatter().string(from: t.root.startTime),
                             "launcher": Format.launcher(t.launcher), "processes": t.processCount,
-                            "memoryBytes": t.residentBytes, "tags": t.tags,
+                            "memoryBytes": t.residentBytes, "tags": t.tags, "output": t.logPath ?? NSNull(),
                         ] as [String: Any]
                     },
                 ]

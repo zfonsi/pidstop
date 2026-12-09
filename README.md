@@ -14,6 +14,8 @@ gruppiert sie nach **Git-Repo bzw. Worktree** inkl. Branch.
 - 🌐 Port-Chips: Klick öffnet `http://localhost:PORT`, bei DBs wird `localhost:PORT` kopiert
 - ⌨️ Globaler Hotkey **⌥⌘P** öffnet das Popover von überall (in den Einstellungen änderbar)
 - 📈 Systemauslastung in der TUI (`m`): CPU, GPU, Speicher, Netzwerk und Verlauf je Kern
+- 📜 Live-Ausgabe in der TUI (`l`) für alle Prozesse, die in eine Datei schreiben – z. B. von Claude Code gestartete Server
+- ⌨️ Popover komplett per Tastatur: `↓` wählt, dieselben Tasten wie in der TUI, `esc` schließt
 
 Keine externen Abhängigkeiten: nur Swift, SwiftUI, AppKit und die macOS-Kernel-API `libproc`.
 
@@ -41,11 +43,24 @@ pit o 9002          # open:    http://localhost:9002 öffnen
 ```
 
 TUI-Shortcuts: `↑↓`/`jk` wählen · `⏎` auf/zu · `o` Browser · `1-9` n-ter Port · `e` Editor · `t` Terminal ·
-`r` Neustart · `R` Neustart im Terminal · `x` beenden · `X` alle beenden · `z` alle Projekte auf/zu ·
+`r` Neustart · `R` Neustart im Terminal · `x` beenden · `X` alle beenden · `l` Ausgabe · `z` alle Projekte auf/zu ·
 `s` sortieren (A–Z, Z–A, Laufzeit, neueste) · `m` Systemauslastung · `/` Suche · `a` weitere Listener · `q` Ende.
 
 Die Sortierung gilt für TUI, Popover und `pit l` gemeinsam.
 Maus (Klick, Scrollrad) funktioniert auch.
+
+### Ausgabe mitlesen
+
+`l` zeigt die Ausgabe des gewählten Prozesses live, mit Farben, zum Zurückscrollen (`↑↓`, `G` springt ans Ende,
+`o` öffnet sie mit `tail -F` im Terminal). Das klappt für alles, dessen stdout in eine Datei geht: von Claude Code
+gestartete Server, `nohup`, `cmd > dev.log` und alles, was Pitstop neu gestartet hat. Läuft ein Prozess direkt in
+einem Terminal-Fenster, gibt macOS die Ausgabe nur dorthin – dann bietet Pitstop an, ihn mit Log neu zu starten.
+
+### Popover per Tastatur
+
+`↓` springt aus der Suche in die Liste, `↑↓` wählen, `← →` klappen zu/auf, `Tab` springt zum nächsten Projekt.
+Dann gelten dieselben Tasten wie in der TUI (`o`, `1-9`, `e`, `t`, `f`, `r`, `R`, `x`, `l`, `c`, `p`, `z`, `s`, `/`).
+`x` fragt nach (`← →` wählen, `⏎` bestätigen), `esc` schließt das Popover.
 
 ### Systemauslastung
 

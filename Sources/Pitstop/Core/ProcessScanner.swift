@@ -165,6 +165,12 @@ final class ProcessScanner: @unchecked Sendable {
             launcher = .pitstop
             logPath = managed.logPath
         }
+        if logPath == nil {
+            // e.g. Claude Code background tasks, `nohup`, `cmd > dev.log 2>&1 &` → output lands in a file we can read
+            for m in members.prefix(8) {
+                if case .file(let path) = LibProc.output(m.pid) { logPath = path; break }
+            }
+        }
 
         return DevTask(
             root: root,

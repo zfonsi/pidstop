@@ -60,11 +60,16 @@ final class TUI {
     private var sort = Settings.groupSort
     private var search = ""
     private var searching = false
-    private var pending: Pending?
+    private var pending: Pending? { didSet { confirmChoice = 0 } }
+    /// 0 = „Beenden“, 1 = „Abbrechen“ in the confirm dialog.
+    private var confirmChoice = 0
+    private var confirmButtons: [Rect] = []
     private var status: (text: String, error: Bool, at: Date)?
     private var busy: [String: String] = [:]
     private var showHelp = false
     private var showStats = false
+    private var logPanel: LogPanel?
+    private var lastLogCheck = Date.distantPast
     private let sampler = SystemSampler()
     private let statsQueue = DispatchQueue(label: "pitstop.tui.stats", qos: .utility)
     private var statsTimer: DispatchSourceTimer?
@@ -99,7 +104,7 @@ final class TUI {
             var fds = [pollfd(fd: STDIN_FILENO, events: Int16(POLLIN), revents: 0),
                        pollfd(fd: wake[0], events: Int16(POLLIN), revents: 0)]
             let animating = !busy.isEmpty || !hasData
-            _ = poll(&fds, 2, animating ? 90 : 500)
+            _ = poll(&fds, 2, animating ? 90 : (logPanel != nil ? 250 : 500))
 
             var dirty = animating
             if fds[1].revents & Int16(POLLIN) != 0 {
@@ -115,6 +120,10 @@ final class TUI {
                 }
             }
             if Date().timeIntervalSince(lastScan) >= 2 { requestScan() }
+            if logPanel != nil, Date().timeIntervalSince(lastLogCheck) >= 0.4 {
+                lastLogCheck = Date()
+                if logPanel?.refresh() == true { dirty = true }
+            }
             if let s = status, Date().timeIntervalSince(s.at) > (s.error ? 6 : 3.5) {
                 status = nil
                 dirty = true
@@ -272,8 +281,35 @@ final class TUI {
             return
         }
         if let p = pending {
-            pending = nil
-            if case .char(let c) = key, "yYjJ".contains(c) { execute(p) } else { setStatus("Abgebrochen") }
+            func confirm() { pending = nil; execute(p) }
+            func cancel() { pending = nil; setStatus("Abgebrochen") }
+            switch key {
+            case .left, .right, .tab, .char("h"), .char("l"): confirmChoice = 1 - confirmChoice
+            case .enter, .char(" "): confirmChoice == 0 ? confirm() : cancel()
+            case .char(let c) where "yYjJ".contains(c): confirm()
+            case .escape, .char("n"), .char("N"), .char("q"): cancel()
+            case .ctrl("c"): running = false
+            case .mouse(0, let x, let y, true):
+                if confirmButtons.indices.contains(0), confirmButtons[0].contains(x - 1, y - 1) { confirm() }
+                else if confirmButtons.indices.contains(1), confirmButtons[1].contains(x - 1, y - 1) { cancel() }
+            default: break
+            }
+            return
+        }
+        if logPanel != nil {
+            if case .ctrl("c") = key { running = false; return }
+            switch logPanel?.handle(key) ?? .none {
+            case .none: break
+            case .close: logPanel = nil
+            case .openExternal:
+                if let path = logPanel?.path {
+                    do { try ProcessActions.tailLog(path, terminalBundleID: Settings.terminalBundleID); setStatus("Ausgabe im Terminal geöffnet") }
+                    catch { setStatus(error.localizedDescription, error: true) }
+                }
+            case .restart(let inTerminal):
+                if let t = logPanel?.task { restart(t, inTerminal: inTerminal) }
+                logPanel = nil
+            }
             return
         }
         if showStats {
@@ -525,6 +561,10 @@ final class TUI {
             setStatus("Neustart geht nur für ganze Einträge (nicht für Unterprozesse)", error: true)
             return
         }
+        restart(t, inTerminal: inTerminal)
+    }
+
+    private func restart(_ t: DevTask, inTerminal: Bool) {
         let terminal = Settings.terminalBundleID
         run(id: t.id, label: "startet neu", ok: "„\(t.label)“ \(inTerminal ? "im Terminal " : "")neu gestartet") {
             if inTerminal { try ProcessActions.restartInTerminal(t, terminalBundleID: terminal) }
@@ -599,13 +639,15 @@ final class TUI {
         }
     }
 
+    /// `l`: live output of the selected process (or sub-process) in a dialog.
     private func openLog() {
-        guard let t = selectedTask, let log = t.logPath else {
-            setStatus("Logs gibt es nur für Prozesse, die Pitstop neu gestartet hat", error: true)
-            return
+        guard let row = selectedRow else { return }
+        switch row.kind {
+        case .task(let t, _): logPanel = LogPanel(task: t)
+        case .child(let c, let t, _, _): logPanel = LogPanel(task: t, process: c)
+        default: setStatus("Wähle einen Prozess, um seine Ausgabe zu sehen", error: true)
         }
-        do { try ProcessActions.tailLog(log, terminalBundleID: Settings.terminalBundleID); setStatus("Log geöffnet") }
-        catch { setStatus(error.localizedDescription, error: true) }
+        lastLogCheck = Date()
     }
 
     private func copyCommand() {
@@ -663,6 +705,9 @@ final class TUI {
         } else if showHelp {
             c.dim()
             drawHelp(&c)
+        } else if logPanel != nil {
+            c.dim()
+            logPanel?.draw(&c)
         } else if showStats {
             c.dim()
             drawStats(&c)
@@ -1057,7 +1102,7 @@ final class TUI {
             if t.processCount > 1 { load += "  ·  \(Format.processes(t.processCount))" }
             body.append(kv("Last", load))
             if !t.tags.isEmpty { body.append(kv("Erkannt", t.tags.joined(separator: ", "), Pal.dim)) }
-            if let log = t.logPath { body.append(kv("Log", path(log), Pal.dim)) }
+            if let log = t.logPath { body.append(kv("Ausgabe", path(log), Pal.dim)) }
             if !t.ports.isEmpty {
                 body.append(Line())
                 body.append(heading("Ports"))
@@ -1070,7 +1115,7 @@ final class TUI {
             var actions: [(String, String)] = []
             if !t.ports.isEmpty { actions.append(("o", "Browser")) }
             actions += [("e", "Editor"), ("t", "Terminal"), ("r", "Neustart"), ("R", "im Terminal"), ("x", "Beenden")]
-            if t.logPath != nil { actions.append(("l", "Log")) }
+            if t.logPath != nil { actions.append(("l", "Ausgabe")) }
             if !t.children.isEmpty { actions.append(("⏎", expanded.contains(t.id) ? "zuklappen" : "Unterprozesse")) }
             return (t.label, body, actions)
 
@@ -1181,19 +1226,33 @@ final class TUI {
 
     private func drawConfirm(_ c: inout Canvas, _ p: Pending) {
         let (headline, detail) = confirmText(p)
-        let r = centered(c, w: max(46, min(66, headline.count + 10)), h: 8)
+        let r = centered(c, w: max(66, min(76, headline.count + 10)), h: 9)
         c.fill(r, bg: Pal.modalBg)
         var title = Line()
         title.add("Beenden?", .fg(Pal.red, bold: true))
         c.box(r, color: Pal.red, title: title)
         c.text(r.x + 3, r.y + 2, headline, .fg(255, bold: true), max: r.w - 6)
         c.text(r.x + 3, r.y + 3, detail, .fg(Pal.dim), max: r.w - 6)
-        var buttons = Line()
-        buttons.add(" y ", Style(fg: 231, bg: 160, bold: true))
-        buttons.add(" ja, beenden     ", .fg(Pal.text))
-        buttons.add(" esc ", Style(fg: 252, bg: 239, bold: true))
-        buttons.add(" abbrechen", .fg(Pal.muted))
-        c.line(r.x + 3, r.y + r.h - 3, buttons, max: r.w - 6)
+        // two buttons, ← → switches, ⏎ confirms the highlighted one
+        let labels = ["  Beenden  ", "  Abbrechen  "]
+        let styles = [
+            confirmChoice == 0 ? Style(fg: 231, bg: 160, bold: true) : Style(fg: Pal.red, bg: 238),
+            confirmChoice == 1 ? Style(fg: 235, bg: 252, bold: true) : Style(fg: 250, bg: 238),
+        ]
+        let by = r.y + r.h - 4
+        var bx = r.x + 3
+        confirmButtons = []
+        for (label, style) in zip(labels, styles) {
+            c.text(bx, by, label, style)
+            confirmButtons.append(Rect(x: bx, y: by, w: label.count, h: 1))
+            bx += label.count + 2
+        }
+        var hint = Line()
+        for (key, label) in [("← →", "wählen"), ("⏎", "bestätigen"), ("y", "sofort beenden"), ("esc", "abbrechen")] {
+            hint.add(key, .fg(Pal.accent, bold: true))
+            hint.add(" " + label + "   ", .fg(Pal.muted))
+        }
+        c.line(r.x + 3, r.y + r.h - 2, hint, max: r.w - 6)
     }
 
     private func confirmText(_ p: Pending) -> (String, String) {
@@ -1204,7 +1263,7 @@ final class TUI {
         case .killChild(let child, let t):
             return (Classifier.label(for: child), "nur PID \(child.pid) – Rest von „\(t.label)“ läuft weiter")
         case .killGroup(let g):
-            return ("Alles in \(g.title)\(g.branch.map { " · \($0)" } ?? "")", "\(g.tasks.count) Einträge: " + g.tasks.map(\.label).joined(separator: ", "))
+            return ("Alles in \(g.title)\(g.branch.map { " · \($0)" } ?? "")", (g.tasks.count == 1 ? "1 Eintrag: " : "\(g.tasks.count) Einträge: ") + g.tasks.map(\.label).joined(separator: ", "))
         case .killAll:
             return ("Alle \(snapshot.taskCount) Dev-Prozesse", "in \(snapshot.groups.count) Projekten – wirklich alles")
         case .killOther(let o):
@@ -1221,7 +1280,7 @@ final class TUI {
         let act: [(String, String)] = [
             ("o", "im Browser öffnen"), ("1 … 9", "n-ten Port öffnen"), ("e", "im Editor öffnen"),
             ("t  f", "Terminal / Finder"), ("r", "neu starten"), ("R", "im Terminal neu starten"),
-            ("x", "beenden"), ("X", "alle beenden"), ("l", "Log ansehen"),
+            ("x", "beenden"), ("X", "alle beenden"), ("l", "Ausgabe live ansehen"),
             ("c  p", "Befehl / Pfad kopieren"), ("H", "Befehl ausblenden"),
         ]
         let twoColumns = c.width >= 80

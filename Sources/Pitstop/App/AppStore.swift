@@ -43,6 +43,12 @@ final class AppStore: ObservableObject {
     @Published private(set) var hotkeyAvailable = true
     /// Bumped when the popover opens via hotkey, so the search field takes focus.
     @Published var focusSearchTick = 0
+    @Published var blurSearchTick = 0
+    /// Keyboard selection in the popover ("g:<group>" / "t:<task>"), see KeyboardNavigation.swift.
+    @Published var selection: String?
+    @Published var killRequest: KillRequest? { didSet { killChoice = 0 } }
+    /// 0 = „Beenden“, 1 = „Abbrechen“
+    @Published var killChoice = 0
 
     func applyHotkey() {
         hotkeyAvailable = GlobalHotKey.shared.register(hotkey)
