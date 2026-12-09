@@ -73,7 +73,9 @@ extension AppStore {
         case .char("X"):
             let count = snapshot.taskCount
             guard count > 0 else { break }
-            killRequest = KillRequest(title: "Alle \(count) Dev-Prozesse beenden?", detail: "in \(snapshot.groups.count) Projekten") { [weak self] in
+            let projects = snapshot.groups.count
+            killRequest = KillRequest(title: count == 1 ? "Kill 1 dev process?" : "Kill all \(count) dev processes?",
+                                      detail: projects == 1 ? "in 1 project" : "in \(projects) projects") { [weak self] in
                 self?.killAllTasks()
             }
         case .char(","):
@@ -87,7 +89,7 @@ extension AppStore {
             if case .task(_, let g)? = resolvedSelection { selection = "g:" + g.id }
         case .char("s"):
             groupSort = groupSort.next
-            show("Sortiert: \(groupSort.title)")
+            show("Sort: \(groupSort.title)")
         case .char(let c):
             performShortcut(c)
         }
@@ -212,14 +214,14 @@ extension AppStore {
         case "t": if let path { openTerminal(path) }
         case "f": if let path { reveal(path) }
         case "r", "R":
-            guard let t = task else { show("Neustart geht nur für einzelne Prozesse", error: true); return }
+            guard let t = task else { show("Restart only works for single processes", error: true); return }
             if c == "r" { restart(t) } else { restartInTerminal(t) }
         case "l":
             guard let t = task else { return }
             if let log = t.logPath { openLog(log) }
-            else { show("„\(t.label)“ schreibt direkt in ein Terminal – die Ausgabe gibt's nur dort", error: true) }
-        case "c": if let t = task { copy(t.root.commandLine, label: "Befehl") }
-        case "p": if let path { copy(path, label: "Pfad") }
+            else { show("“\(t.label)” writes straight to a terminal – its output is only visible there", error: true) }
+        case "c": if let t = task { copy(t.root.commandLine, label: "Command") }
+        case "p": if let path { copy(path, label: "Path") }
         default: break
         }
     }
@@ -232,13 +234,13 @@ extension AppStore {
         switch resolvedSelection {
         case .task(let t, _)?:
             let ports = t.ports.prefix(4).map { ":\($0.port)" }.joined(separator: " ")
-            killRequest = KillRequest(title: "„\(t.label)“ beenden?",
+            killRequest = KillRequest(title: "Kill “\(t.label)”?",
                                       detail: Format.processes(t.processCount) + (ports.isEmpty ? "" : " · " + ports)) { [weak self] in
                 self?.kill(t)
             }
         case .group(let g)?:
-            killRequest = KillRequest(title: "Alles in \(g.title)\(g.branch.map { " · \($0)" } ?? "") beenden?",
-                                      detail: g.tasks.count == 1 ? "1 Eintrag" : "\(g.tasks.count) Einträge") { [weak self] in
+            killRequest = KillRequest(title: "Kill everything in \(g.title)\(g.branch.map { " · \($0)" } ?? "")?",
+                                      detail: g.tasks.count == 1 ? "1 entry" : "\(g.tasks.count) entries") { [weak self] in
                 self?.kill(group: g)
             }
         case nil: break
@@ -249,7 +251,7 @@ extension AppStore {
         switch key {
         case .left, .right, .tab, .char("h"), .char("l"): killChoice = 1 - killChoice
         case .enter, .space: killChoice == 0 ? confirmKill() : cancelKill()
-        case .char("y"), .char("j"): confirmKill()
+        case .char("y"): confirmKill()
         case .escape, .char("n"), .char("q"): cancelKill()
         default: break
         }

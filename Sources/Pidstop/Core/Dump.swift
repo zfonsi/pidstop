@@ -17,7 +17,7 @@ enum Dump {
             for t in g.tasks {
                 let ports = t.ports.map { ":\($0.port)" }.joined(separator: " ")
                 print("   • \(t.label)  \(ports)")
-                print("     pid \(t.pid) · \(Format.uptime(since: t.root.startTime)) · \(Format.bytes(t.residentBytes)) · \(Format.cpu(t.cpuPercent)) · \(t.processCount) Proz. · \(Format.launcher(t.launcher)) · \(t.tags.joined(separator: ", "))")
+                print("     pid \(t.pid) · \(Format.uptime(since: t.root.startTime)) · \(Format.bytes(t.residentBytes)) · \(Format.cpu(t.cpuPercent)) · \(Format.processes(t.processCount)) · \(Format.launcher(t.launcher)) · \(t.tags.joined(separator: ", "))")
                 for c in t.children {
                     let cp = c.uniquePorts.map { ":\($0)" }.joined(separator: " ")
                     print("       – \(Classifier.label(for: c)) \(cp) (pid \(c.pid))")
@@ -25,10 +25,10 @@ enum Dump {
             }
             print("")
         }
-        print("Weitere Listener:")
+        print("Other listeners:")
         for o in snap.others {
             print("   \(o.name) ×\(o.pids.count): \(o.ports.map { String($0.port) }.joined(separator: ", "))")
         }
-        print("\n\(snap.taskCount) Tasks, \(snap.hiddenCount) ausgeblendet, Scan \(Int(snap.scanDuration * 1000)) ms")
+        print("\n\(snap.taskCount) \(snap.taskCount == 1 ? "task" : "tasks"), \(snap.hiddenCount) hidden, scan \(Int(snap.scanDuration * 1000)) ms")
     }
 }

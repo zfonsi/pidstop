@@ -106,7 +106,7 @@ struct LogPanel {
         let r = Rect(x: 2, y: 1, w: max(20, c.width - 4), h: max(6, c.height - 2))
         c.fill(r, bg: Pal.modalBg)
         var title = Line()
-        title.add("Ausgabe", .fg(Pal.accent, bold: true))
+        title.add("Output", .fg(Pal.accent, bold: true))
         title.add("  " + name, .fg(255, bold: true))
         var caption = Line()
         caption.add(Format.abbreviate(path ?? "").truncatedHead(max(10, r.w / 2 - 6)), .fg(Pal.muted))
@@ -121,7 +121,7 @@ struct LogPanel {
         offset = min(offset, max(0, wrapped.count - inner.h))
 
         if wrapped.isEmpty {
-            c.text(inner.x, inner.y, "Noch keine Ausgabe – neue Zeilen erscheinen hier live.", .fg(Pal.muted))
+            c.text(inner.x, inner.y, "No output yet – new lines appear here live.", .fg(Pal.muted))
         } else {
             let end = wrapped.count - offset
             let start = max(0, end - inner.h)
@@ -139,7 +139,7 @@ struct LogPanel {
         // bottom border: keys left, live state right
         var keys = Line()
         keys.add(" ")
-        for (key, label) in [("esc", "schließen"), ("↑↓", "scrollen"), ("G", "live"), ("o", "im Terminal")] {
+        for (key, label) in [("esc", "close"), ("↑↓", "scroll"), ("G", "live"), ("o", "open in terminal")] {
             keys.add(key, .fg(Pal.accent, bold: true))
             keys.add(" " + label + "  ", .fg(Pal.muted))
         }
@@ -150,7 +150,7 @@ struct LogPanel {
             state.add("live ", .fg(Pal.green))
         } else {
             state.add(" ⏸ ", .fg(Pal.yellow, bold: true))
-            state.add("\(offset) Zeilen zurück · G springt ans Ende ", .fg(Pal.yellow))
+            state.add("\(offset) \(offset == 1 ? "line" : "lines") up · G jump to end ", .fg(Pal.yellow))
         }
         if r.w > keys.width + state.width + 6 { c.lineRight(r.x + r.w - 2, r.y + r.h - 1, state) }
     }
@@ -162,30 +162,30 @@ struct LogPanel {
         case .terminal(let tty):
             let where_ = Format.launcher(task.launcher)
             text = [
-                ("„\(name)“ schreibt direkt in ein Terminal (\(where_) · \(tty.replacingOccurrences(of: "/dev/", with: ""))).", .fg(255, bold: true)),
-                ("Diese Ausgabe gibt macOS nur an das Terminal-Fenster weiter –", .fg(Pal.text)),
-                ("mitlesen kann Pidstop sie nicht, ohne den Prozess neu zu starten.", .fg(Pal.text)),
+                ("“\(name)” writes directly to a terminal (\(where_) · \(tty.replacingOccurrences(of: "/dev/", with: ""))).", .fg(255, bold: true)),
+                ("macOS only hands this output to that terminal window, so Pidstop", .fg(Pal.text)),
+                ("can't read along without restarting the process.", .fg(Pal.text)),
             ]
         default:
             text = [
-                ("„\(name)“ schreibt seine Ausgabe nirgendwohin, wo Pidstop sie lesen kann.", .fg(255, bold: true)),
-                ("stdout geht nach /dev/null, in eine Pipe oder einen Socket. Manche Dienste", .fg(Pal.text)),
-                ("(z. B. Datenbanken) schreiben stattdessen in ein eigenes Logfile.", .fg(Pal.text)),
+                ("“\(name)” doesn't write its output anywhere Pidstop can read it.", .fg(255, bold: true)),
+                ("stdout goes to /dev/null, a pipe or a socket. Some services", .fg(Pal.text)),
+                ("(e.g. databases) write to their own log file instead.", .fg(Pal.text)),
             ]
         }
         let w = min(c.width - 4, 84), h = 12
         let r = Rect(x: (c.width - w) / 2, y: max(1, (c.height - h) / 2), w: w, h: h)
         c.fill(r, bg: Pal.modalBg)
         var title = Line()
-        title.add("Ausgabe", .fg(Pal.accent, bold: true))
+        title.add("Output", .fg(Pal.accent, bold: true))
         title.add("  " + name, .fg(255, bold: true))
         c.box(r, color: Pal.border + 3, title: title)
         for (i, (t, st)) in text.enumerated() { c.text(r.x + 3, r.y + 2 + i, t, st, max: r.w - 6) }
 
         let options: [(String, String)] = [
-            ("r", "im Hintergrund neu starten – ab dann erscheint die Ausgabe hier"),
-            ("R", "in einem neuen Terminal-Fenster neu starten"),
-            ("esc", "schließen"),
+            ("r", "restart in the background – its output then appears here"),
+            ("R", "restart in a new terminal window"),
+            ("esc", "close"),
         ]
         for (i, (key, label)) in options.enumerated() {
             c.text(r.x + 3, r.y + 6 + i, key, .fg(Pal.accent, bold: true))

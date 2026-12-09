@@ -113,7 +113,7 @@ struct ConfirmButton: View {
     let systemName: String
     let help: String
     var title: String?
-    var confirmTitle = "Sicher?"
+    var confirmTitle = "Sure?"
     let action: () -> Void
     @State private var armed = false
     @State private var hovering = false
@@ -147,7 +147,7 @@ struct ConfirmButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(armed ? "Nochmal klicken zum Bestätigen" : help)
+        .help(armed ? "Click again to confirm" : help)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.15), value: armed)
         .animation(.easeOut(duration: 0.12), value: hovering)
@@ -196,10 +196,10 @@ struct PortChip: View {
 
     private var helpText: String {
         let who = "\(port.ownerLabel) · PID \(port.pid)"
-        let reach = port.scope == .any ? "\nAuch im LAN erreichbar" : ""
+        let reach = port.scope == .any ? "\nAlso reachable from your LAN" : ""
         return port.kind.opensInBrowser
-            ? "http://localhost:\(port.port) öffnen\n\(who)\(reach)"
-            : "localhost:\(port.port) kopieren\n\(who)\(reach)"
+            ? "Open http://localhost:\(port.port)\n\(who)\(reach)"
+            : "Copy localhost:\(port.port)\n\(who)\(reach)"
     }
 
     var body: some View {
@@ -229,28 +229,28 @@ struct PortChip: View {
     }
 }
 
-/// Who started a process. Only "verwaist" gets a coloured pill — everything else stays quiet.
+/// Who started a process. Only "orphaned" gets a coloured pill — everything else stays quiet.
 struct LauncherBadge: View {
     let launcher: Launcher
 
     var body: some View {
         switch launcher {
         case .orphan:
-            Pill(text: "verwaist", systemName: "exclamationmark.triangle.fill", tint: .orange)
-                .help("Das Terminal, aus dem das gestartet wurde, ist weg – läuft unbemerkt im Hintergrund weiter.")
+            Pill(text: "orphaned", systemName: "exclamationmark.triangle.fill", tint: .orange)
+                .help("The terminal that started this is gone – it keeps running unnoticed in the background.")
         case .agent(let n), .agentTool(let n):
-            quiet(n, "sparkle", tint: .pink).help("Von \(n) gestartet")
+            quiet(n, "sparkle", tint: .pink).help("Started by \(n)")
         case .terminal(let n):
             quiet(n, "terminal")
         case .editorTerminal(let n):
-            quiet(n, "chevron.left.forwardslash.chevron.right").help("Läuft im integrierten Terminal von \(n)")
+            quiet(n, "chevron.left.forwardslash.chevron.right").help("Running in the \(n) integrated terminal")
         case .editor(let n):
             quiet(n, "puzzlepiece.extension")
         case .app(let n):
             quiet(n, "app")
         case .pidstop:
             quiet("Pidstop", "stopwatch", tint: .green)
-                .help("Von Pidstop neu gestartet – Ausgabe landet in einer Log-Datei")
+                .help("Restarted by Pidstop – output goes to a log file")
         case .gitHook:
             quiet("git", "arrow.triangle.branch")
         }
@@ -287,7 +287,7 @@ struct TaskIcon: View {
             case "MinIO": return ("externaldrive.fill", .pink)
             case "Postgres", "MySQL": return ("cylinder.fill", .blue)
             case "ADB", "Tizen SDB": return ("antenna.radiowaves.left.and.right", .green)
-            case "SSH-Tunnel": return ("network", .indigo)
+            case "SSH tunnel": return ("network", .indigo)
             case "Docker": return ("shippingbox.fill", .blue)
             case "Vitest", "Jest": return ("checkmark.seal.fill", .green)
             case "Webpack": return ("cube.fill", .blue)

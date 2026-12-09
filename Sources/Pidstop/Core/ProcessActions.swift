@@ -11,11 +11,13 @@ enum ActionError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .noArguments: return "Befehl des Prozesses konnte nicht gelesen werden."
-        case .missingDirectory(let p): return "Ordner existiert nicht mehr: \(Format.abbreviate(p))"
-        case .spawnFailed(let m): return "Start fehlgeschlagen: \(m)"
-        case .stillRunning(let pids): return "Prozess läuft noch (PID \(pids.map(String.init).joined(separator: ", ")))."
-        case .appNotFound(let n): return "\(n) ist nicht installiert."
+        case .noArguments: return "Couldn’t read the process’s command line."
+        case .missingDirectory(let p): return "Folder no longer exists: \(Format.abbreviate(p))"
+        case .spawnFailed(let m): return "Launch failed: \(m)"
+        case .stillRunning(let pids):
+            let list = pids.map(String.init).joined(separator: ", ")
+            return pids.count == 1 ? "Process still running (PID \(list))." : "Processes still running (PIDs \(list))."
+        case .appNotFound(let n): return "\(n) is not installed."
         }
     }
 }
@@ -101,7 +103,7 @@ enum ProcessActions {
     }
 
     static func launchSpec(for task: DevTask) throws -> LaunchSpec {
-        if Demo.isActive { throw ActionError.spawnFailed("im Demo-Modus deaktiviert") }
+        if Demo.isActive { throw ActionError.spawnFailed("disabled in demo mode") }
         var buffer: [UInt8] = []
         guard let args = LibProc.arguments(task.root.pid, includeEnvironment: true, buffer: &buffer), !args.argv.isEmpty else {
             throw ActionError.noArguments
@@ -204,7 +206,7 @@ enum ProcessActions {
         script += "clear\nprintf '\\e]0;%s\\a' \(shellQuote(spec.label))\n"
         script += "echo \"\\033[2m[Pidstop] \(Format.abbreviate(spec.cwd).replacingOccurrences(of: "\"", with: "")) \\033[0m\"\n"
         script += argv.map(shellQuote).joined(separator: " ") + "\n"
-        script += "echo \"\\n\\033[2m[Pidstop] Prozess beendet (Exit $?) – Shell bleibt offen.\\033[0m\"\n"
+        script += "echo \"\\n\\033[2m[Pidstop] Process exited ($?) – shell stays open.\\033[0m\"\n"
         script += "exec \"${SHELL:-/bin/zsh}\" -l\n"
         try runInTerminal(script: script, name: spec.label, terminalBundleID: terminalBundleID)
     }

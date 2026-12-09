@@ -1,30 +1,30 @@
 # Pidstop
 
-Deine Dev-Prozesse im Griff – als **Menüleisten-App** und als **Live-TUI im Terminal**.
-Der Boxenstopp für deine PIDs: reinschauen, aufräumen, neu starten, weiterfahren.
+Keep your dev processes in check – as a **menu bar app** and as a **live TUI in your terminal**.
+A pit stop for your PIDs: look in, clean up, restart, keep going.
 
-![Pidstop in der Menüleiste](docs/popover.png)
+![Pidstop in the menu bar](docs/popover.png)
 
-Pidstop findet alle laufenden Dev-Server, Watcher, Datenbanken und Tunnel, fasst sie zu Prozessbäumen
-zusammen (z. B. `pnpm dev` → vite + API + redis + mongo + minio = **ein** Eintrag mit allen Ports) und
-gruppiert sie nach **Git-Repo bzw. Worktree** inkl. Branch.
+Pidstop finds every running dev server, watcher, database and tunnel, folds them into process trees
+(e.g. `pnpm dev` → vite + API + redis + mongo + minio = **one** entry with all its ports) and groups them
+by **git repo or worktree**, branch included.
 
-- 🔍 Ports, Ordner, Worktree/Branch, Laufzeit, RAM, CPU, wer's gestartet hat (iTerm, VS Code Terminal, Claude Code …)
-- ⚠️ **verwaist**-Markierung für Prozesse, deren Terminal längst zu ist
-- 🧑‍💻 Worktree mit einem Klick in VS Code (`code .`), iTerm oder Finder öffnen
-- 🔁 Neustart (gleicher Ordner, gleiche Umgebungsvariablen) – im Hintergrund mit Log oder sichtbar im Terminal
-- ⏹ Ganzen Prozessbaum beenden (SIGTERM, nach 3 s SIGKILL) – oder nur einzelne Unterprozesse
-- 🌐 Port-Chips: Klick öffnet `http://localhost:PORT`, bei DBs wird `localhost:PORT` kopiert
-- ⌨️ Globaler Hotkey **⌥⌘P** öffnet das Popover von überall (in den Einstellungen änderbar)
-- 📈 Systemauslastung in der TUI (`m`): CPU, GPU, Speicher, Netzwerk und Verlauf je Kern
-- 📜 Live-Ausgabe in der TUI (`l`) für alle Prozesse, die in eine Datei schreiben – z. B. von Claude Code gestartete Server
-- ⌨️ Popover komplett per Tastatur: `↓` wählt, dieselben Tasten wie in der TUI, `esc` schließt
+- 🔍 Ports, folder, worktree/branch, uptime, RAM, CPU, and who started it (iTerm, VS Code terminal, Claude Code …)
+- ⚠️ **Orphaned** marker for processes whose terminal is long gone
+- 🧑‍💻 Open a worktree in VS Code (`code .`), iTerm or Finder with one click
+- 🔁 Restart (same folder, same environment) – in the background with a log, or visibly in a terminal
+- ⏹ Kill a whole process tree (SIGTERM, SIGKILL after 3 s) – or just single subprocesses
+- 🌐 Port chips: click opens `http://localhost:PORT`; for databases `localhost:PORT` is copied
+- ⌨️ Global hotkey **⌥⌘P** opens the popover from anywhere (configurable in settings)
+- ⌨️ Fully keyboard-driven popover: `↓` selects, same keys as the TUI, `esc` closes
+- 📜 Live output in the TUI (`l`) for every process that writes to a file – e.g. servers started by Claude Code
+- 📈 System load in the TUI (`m`): CPU, GPU, memory, network and per-core history
 
-Keine externen Abhängigkeiten: nur Swift, SwiftUI, AppKit und die macOS-Kernel-API `libproc`.
+No external dependencies: just Swift, SwiftUI, AppKit and the macOS kernel API `libproc`.
 
-## Installieren
+## Install
 
-Voraussetzungen: macOS 14 oder neuer und Swift 6 (Xcode oder die Command Line Tools: `xcode-select --install`).
+Requirements: macOS 14 or later and Swift 6 (Xcode or the Command Line Tools: `xcode-select --install`).
 
 ```bash
 git clone https://github.com/zfonsi/pidstop.git
@@ -32,85 +32,85 @@ cd pidstop
 ./scripts/build.sh --install
 ```
 
-Baut `Pidstop.app`, kopiert sie nach `~/Applications`, legt den `pid`-Befehl an
-(`/opt/homebrew/bin`, `/usr/local/bin` oder `~/.local/bin`) und startet die App.
-„Beim Login starten“ gibt's in den Einstellungen (Zahnrad im Popover).
+This builds `Pidstop.app`, copies it to `~/Applications`, links the `pid` command
+(into `/opt/homebrew/bin`, `/usr/local/bin` or `~/.local/bin`) and launches the app.
+"Launch at login" lives in the settings (gear icon in the popover).
 
 ## Terminal
 
 ![TUI](docs/tui.png)
 
 ```bash
-pid                 # Live-TUI (? zeigt alle Tasten)
-pid l   [--json]    # ls:      Liste nach Projekt/Worktree
-pid k 3000          # kill:    Prozessbaum hinter Port 3000 beenden (-o: nur der eine Prozess)
-pid r 5173 [-t]     # restart: neu starten (-t: sichtbar im Terminal)
-pid c 9002          # code:    Worktree hinter Port 9002 im Editor öffnen
-pid o 9002          # open:    http://localhost:9002 öffnen
+pid                 # live TUI (? shows all keys)
+pid l   [--json]    # ls:      list by project/worktree
+pid k 3000          # kill:    kill the process tree behind port 3000 (-o: only that one process)
+pid r 5173 [-t]     # restart: restart it (-t: visibly in a terminal)
+pid c 9002          # code:    open the worktree behind port 9002 in your editor
+pid o 9002          # open:    open http://localhost:9002
 ```
 
-TUI-Shortcuts: `↑↓`/`jk` wählen · `⏎` auf/zu · `o` Browser · `1-9` n-ter Port · `e` Editor · `t` Terminal ·
-`r` Neustart · `R` Neustart im Terminal · `x` beenden · `X` alle beenden · `l` Ausgabe · `,` Einstellungen · `z` alle Projekte auf/zu ·
-`Tab`/`⇧Tab` nächstes/voriges Projekt · `s` sortieren (A–Z, Z–A, Laufzeit, neueste) · `m` Systemauslastung · `/` Suche · `a` weitere Listener · `q` Ende.
+TUI keys: `↑↓`/`jk` select · `⏎` expand/collapse · `o` browser · `1-9` nth port · `e` editor · `t` terminal ·
+`r` restart · `R` restart in terminal · `x` kill · `X` kill all · `l` output · `,` settings ·
+`z` collapse/expand all projects · `Tab`/`⇧Tab` next/previous project · `s` sort (A–Z, Z–A, longest running, newest) ·
+`m` system load · `/` search · `a` other listeners · `q` quit.
 
-Die Sortierung gilt für TUI, Popover und `pid l` gemeinsam.
-Maus (Klick, Scrollrad) funktioniert auch.
+The sort order is shared by the TUI, the popover and `pid l`. Mouse clicks and the scroll wheel work too.
 
-### Einstellungen in der TUI
+### Settings in the TUI
 
-`,` öffnet die Einstellungen: Editor, Terminal, Sortierung, weitere Listener und Hilfsprozesse (`← →` ändern) sowie
-alle ausgeblendeten Befehle – `⏎` blendet den gewählten wieder ein. TUI und Menüleisten-App teilen sich die
-Einstellungen; was du in einem änderst, übernimmt das andere beim nächsten Aktualisieren.
+`,` opens the settings: editor, terminal, sort order, other listeners and helper processes (`← →` to change),
+plus every hidden command – `⏎` unhides the selected one. The TUI and the menu bar app share their settings;
+a change in one shows up in the other on its next refresh.
 
-### Ausgabe mitlesen
+### Watching output
 
-`l` zeigt die Ausgabe des gewählten Prozesses live, mit Farben, zum Zurückscrollen (`↑↓`, `G` springt ans Ende,
-`o` öffnet sie mit `tail -F` im Terminal). Das klappt für alles, dessen stdout in eine Datei geht: von Claude Code
-gestartete Server, `nohup`, `cmd > dev.log` und alles, was Pidstop neu gestartet hat. Läuft ein Prozess direkt in
-einem Terminal-Fenster, gibt macOS die Ausgabe nur dorthin – dann bietet Pidstop an, ihn mit Log neu zu starten.
+`l` shows the selected process's output live, with colors and scrollback (`↑↓`, `G` jumps to the end,
+`o` opens it with `tail -F` in a terminal). This works for anything whose stdout goes to a file: servers started
+by Claude Code, `nohup`, `cmd > dev.log` and everything Pidstop restarted. If a process runs directly in a
+terminal window, macOS sends its output only there – Pidstop then offers to restart it with a log.
 
-### Popover per Tastatur
+### Keyboard control in the popover
 
-`↓` springt aus der Suche in die Liste, `↑↓` wählen, `← →` klappen zu/auf, `Tab`/`⇧Tab` springt zum nächsten/vorigen Projekt.
-Dann gelten dieselben Tasten wie in der TUI (`o`, `1-9`, `e`, `t`, `f`, `r`, `R`, `x`, `l`, `c`, `p`, `z`, `s`, `/`, `,`).
-`x` fragt nach (`← →` wählen, `⏎` bestätigen), `esc` schließt das Popover.
+`↓` moves from the search field into the list, `↑↓` select, `← →` collapse/expand, `Tab`/`⇧Tab` jump to the
+next/previous project. Then the same keys as in the TUI apply (`o`, `1-9`, `e`, `t`, `f`, `r`, `R`, `x`, `l`, `c`,
+`p`, `z`, `s`, `/`, `,`). `x` asks first (`← →` select, `⏎` confirm), `esc` closes the popover.
 
-### Systemauslastung
+### System load
 
-`m` (oder Klick auf die CPU-Anzeige oben rechts) öffnet ein Fenster mit CPU, GPU, Speicher und Netzwerk,
-dem Verlauf der letzten Minuten und einem kleinen Graphen je Kern – Performance- und Effizienzkerne
-getrennt, wie im CPU-Verlauf der Aktivitätsanzeige. Gemessen wird jede Sekunde, ohne Admin-Rechte
-(`host_processor_info`, `host_statistics64`, IOKit für die GPU).
+`m` (or a click on the CPU chip in the top right) opens a window with CPU, GPU, memory and network, the history
+of the last few minutes and a small graph per core – performance and efficiency cores separated, like the CPU
+history in Activity Monitor. Sampled every second, no admin rights needed
+(`host_processor_info`, `host_statistics64`, IOKit for the GPU).
 
-![Systemauslastung](docs/tui-system.png)
+![System load](docs/tui-system.png)
 
-## Wie es funktioniert
+## How it works
 
-| Datei | Zweck |
+| File | Purpose |
 | --- | --- |
-| `Core/LibProc.swift` | `proc_pidinfo`, `proc_pidfdinfo`, `KERN_PROCARGS2`: PIDs, Ordner, Ports, argv/env, RAM/CPU |
-| `Core/Classifier.swift` | Heuristik: was ist ein Dev-Prozess, Labels (`pnpm dev`, `vite --host`), Framework-Tags |
-| `Core/ProcessScanner.swift` | Prozessbäume bauen, Starter erkennen, nach Worktree gruppieren |
-| `Core/GitResolver.swift` | `.git` (Ordner oder Worktree-Datei) lesen → Repo, Worktree, Branch – ohne `git`-Aufruf |
-| `Core/SystemStats.swift` | CPU je Kern, GPU (IOKit), Speicher wie in der Aktivitätsanzeige, Netzwerk |
-| `Core/ProcessActions.swift` | Beenden, Neustart (`posix_spawn` mit eigener Session + Log), Editor/Terminal/Browser öffnen |
-| `App/`, `UI/` | Menüleisten-Item, Popover (SwiftUI) |
-| `CLI/` | `pid`-Befehl und TUI (ANSI + termios, ohne Libraries) |
+| `Core/LibProc.swift` | `proc_pidinfo`, `proc_pidfdinfo`, `KERN_PROCARGS2`: PIDs, folders, ports, argv/env, RAM/CPU |
+| `Core/Classifier.swift` | Heuristics: what counts as a dev process, labels (`pnpm dev`, `vite --host`), framework tags |
+| `Core/ProcessScanner.swift` | Builds process trees, detects who started them, groups by worktree |
+| `Core/GitResolver.swift` | Reads `.git` (folder or worktree file) → repo, worktree, branch – without calling `git` |
+| `Core/SystemStats.swift` | Per-core CPU, GPU (IOKit), memory like Activity Monitor, network |
+| `Core/ProcessActions.swift` | Kill, restart (`posix_spawn` with its own session + log), open editor/terminal/browser |
+| `App/`, `UI/` | Menu bar item, popover (SwiftUI) |
+| `CLI/` | `pid` command and TUI (ANSI + termios, no libraries) |
 
-Logs von neu gestarteten Prozessen: `~/Library/Logs/Pidstop/`.
+Logs of restarted processes: `~/Library/Logs/Pidstop/`.
 
-### Dev-Helfer
+### Dev helpers
 
 ```bash
-swift build && .build/debug/Pidstop --dump               # Scan-Ergebnis als Text
-.build/debug/Pidstop --app --window                       # Popover zusätzlich als Fenster
+swift build && .build/debug/Pidstop --dump               # scan result as text
+.build/debug/Pidstop --app --window                       # popover as an extra window
 .build/debug/Pidstop --app --snapshot /tmp/ui.png [--expand-first|--settings|--search foo]
-.build/debug/Pidstop --demo                               # TUI mit erfundenen Projekten (auch --app, l)
+.build/debug/Pidstop --demo                               # TUI with made-up projects (also --app, l)
 ```
 
-`--demo` zeigt erfundene Projekte statt der echten Prozesse – gedacht für Screenshots. Beenden und Neustarten
-sind dabei gesperrt.
+`--demo` shows made-up projects instead of your real processes – meant for screenshots. Kill and restart are
+disabled while it is active.
 
-## Lizenz
+## License
 
 [MIT](LICENSE)

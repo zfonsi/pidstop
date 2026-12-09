@@ -9,9 +9,9 @@ struct SettingsPane: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
-                IconButton(systemName: "chevron.left", help: "Zurück") { store.showingSettings = false }
+                IconButton(systemName: "chevron.left", help: "Back") { store.showingSettings = false }
                     .keyboardShortcut(.cancelAction)
-                Text("Einstellungen").font(.system(size: 14, weight: .bold))
+                Text("Settings").font(.system(size: 14, weight: .bold))
                 Spacer()
             }
             .padding(.horizontal, 8)
@@ -20,20 +20,20 @@ struct SettingsPane: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    section("Öffnen mit") {
+                    section("Open with") {
                         appPicker(title: "Editor", selection: $store.editorBundleID, apps: AppCatalog.installedEditors)
                         appPicker(title: "Terminal", selection: $store.terminalBundleID, apps: AppCatalog.installedTerminals)
                     }
 
-                    section("Tastenkürzel") {
+                    section("Keyboard shortcut") {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Pidstop von überall öffnen")
+                                Text("Open Pidstop from anywhere")
                                 if !store.hotkeyAvailable {
-                                    Text("Schon von einer anderen App belegt – nimm ein anderes Kürzel")
+                                    Text("Already used by another app – pick a different shortcut")
                                         .font(.system(size: 10.5)).foregroundStyle(.red)
                                 } else if store.hotkey == .default {
-                                    Text("Achtung: ersetzt im Finder ⌥⌘P (Pfadleiste)")
+                                    Text("Note: overrides ⌥⌘P (Show Path Bar) in Finder")
                                         .font(.system(size: 10.5)).foregroundStyle(.secondary)
                                 }
                             }
@@ -42,16 +42,16 @@ struct SettingsPane: View {
                         }
                     }
 
-                    section("Anzeige") {
-                        settingToggle("Weitere Listener (Apps mit offenen Ports) zeigen", isOn: $store.showOtherListeners)
-                        settingToggle("MCP-Server & Editor-Hilfsprozesse ohne Port zeigen", isOn: $store.showAgentTools)
-                        settingToggle("Beim Login starten", isOn: Binding(
+                    section("Display") {
+                        settingToggle("Show other listeners (apps with open ports)", isOn: $store.showOtherListeners)
+                        settingToggle("Show MCP servers & editor helpers without a port", isOn: $store.showAgentTools)
+                        settingToggle("Launch at login", isOn: Binding(
                             get: { store.launchAtLogin },
                             set: { store.setLaunchAtLogin($0) }
                         ))
                     }
 
-                    section("Terminal-Befehl") {
+                    section("Terminal command") {
                         HStack(spacing: 8) {
                             Image(systemName: "terminal.fill").foregroundStyle(.secondary)
                             if let cliPath {
@@ -62,13 +62,13 @@ struct SettingsPane: View {
                                 Spacer()
                                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                             } else {
-                                Text("Live-TUI im Terminal mit `pid` starten")
+                                Text("Run the live TUI in your terminal with `pid`")
                                     .font(.system(size: 11.5))
                                 Spacer()
-                                Button("Installieren") {
+                                Button("Install") {
                                     do {
                                         cliPath = try CLIInstaller.install()
-                                        store.show("`pid` installiert in \(Format.abbreviate(cliPath ?? ""))")
+                                        store.show("`pid` installed at \(Format.abbreviate(cliPath ?? ""))")
                                     } catch {
                                         store.show(error.localizedDescription, error: true)
                                     }
@@ -78,9 +78,9 @@ struct SettingsPane: View {
                         }
                     }
 
-                    section("Ausgeblendete Befehle") {
+                    section("Hidden commands") {
                         if store.hiddenCommands.isEmpty {
-                            Text("Nichts ausgeblendet. Über ⋯ › „Diesen Befehl immer ausblenden“ kannst du Einträge verstecken.")
+                            Text("Nothing hidden. Use ⋯ › “Always Hide This Command” to hide entries.")
                                 .font(.system(size: 11))
                                 .foregroundStyle(.secondary)
                         } else {
@@ -88,16 +88,16 @@ struct SettingsPane: View {
                                 HStack {
                                     Text(cmd).font(.system(size: 10.5, design: .monospaced)).lineLimit(1).truncationMode(.middle)
                                     Spacer()
-                                    Button("Einblenden") { store.hiddenCommands.removeAll { $0 == cmd } }
+                                    Button("Unhide") { store.hiddenCommands.removeAll { $0 == cmd } }
                                         .controlSize(.small)
                                 }
                             }
                         }
                     }
 
-                    section("Info") {
+                    section("About") {
                         HStack {
-                            Button("Log-Ordner öffnen") { NSWorkspace.shared.open(Paths.logs) }
+                            Button("Open Log Folder") { NSWorkspace.shared.open(Paths.logs) }
                             Spacer()
                             Text("Pidstop \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev")")
                                 .font(.system(size: 10.5))
@@ -195,7 +195,7 @@ enum CLIInstaller {
             try fm.createSymbolicLink(atPath: link, withDestinationPath: executable)
             return link
         }
-        throw ActionError.spawnFailed("Kein beschreibbarer Ordner im PATH gefunden")
+        throw ActionError.spawnFailed("No writable folder found in PATH")
     }
 }
 
@@ -208,7 +208,7 @@ struct ShortcutRecorder: View {
     var body: some View {
         HStack(spacing: 4) {
             Button(action: { recording ? stop() : start() }) {
-                Text(recording ? "Kürzel drücken …" : (store.hotkey?.display ?? "Aus"))
+                Text(recording ? "Press shortcut…" : (store.hotkey?.display ?? "Off"))
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                     .foregroundStyle(recording ? Color.accentColor : (store.hotkey == nil ? .secondary : .primary))
                     .frame(minWidth: 70)
@@ -220,11 +220,11 @@ struct ShortcutRecorder: View {
                         .strokeBorder(recording ? Color.accentColor : .clear, lineWidth: 1))
             }
             .buttonStyle(.plain)
-            .help(recording ? "⎋ abbrechen · ⌫ ausschalten" : "Klicken und neues Kürzel drücken")
+            .help(recording ? "⎋ cancel · ⌫ turn off" : "Click, then press a new shortcut")
             if store.hotkey != nil && !recording {
-                IconButton(systemName: "xmark.circle.fill", help: "Kürzel ausschalten", size: 11) { store.hotkey = nil }
+                IconButton(systemName: "xmark.circle.fill", help: "Turn off shortcut", size: 11) { store.hotkey = nil }
             } else if store.hotkey == nil && !recording {
-                IconButton(systemName: "arrow.uturn.backward", help: "Zurück auf ⌥⌘P", size: 11) { store.hotkey = .default }
+                IconButton(systemName: "arrow.uturn.backward", help: "Reset to ⌥⌘P", size: 11) { store.hotkey = .default }
             }
         }
         .onDisappear { stop() }

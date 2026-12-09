@@ -202,8 +202,8 @@ enum Classifier {
             let t = p.name == "adb" ? "ADB" : "Tizen SDB"
             if seen.insert(t).inserted { tags.append(t) }
         }
-        if members.contains(where: { $0.name == "ssh" && !$0.ports.isEmpty }), seen.insert("SSH-Tunnel").inserted {
-            tags.append("SSH-Tunnel")
+        if members.contains(where: { $0.name == "ssh" && !$0.ports.isEmpty }), seen.insert("SSH tunnel").inserted {
+            tags.append("SSH tunnel")
         }
         // esbuild / concurrently / tsx are noise when a "real" framework was found
         if tags.count > 1 { tags.removeAll { ["esbuild", "concurrently", "tsx"].contains($0) } }

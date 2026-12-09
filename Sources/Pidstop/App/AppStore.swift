@@ -47,7 +47,7 @@ final class AppStore: ObservableObject {
     /// Keyboard selection in the popover ("g:<group>" / "t:<task>"), see KeyboardNavigation.swift.
     @Published var selection: String?
     @Published var killRequest: KillRequest? { didSet { killChoice = 0 } }
-    /// 0 = „Beenden“, 1 = „Abbrechen“
+    /// 0 = "Kill", 1 = "Cancel"
     @Published var killChoice = 0
 
     func applyHotkey() {
@@ -146,7 +146,7 @@ final class AppStore: ObservableObject {
 
     func kill(_ task: DevTask) {
         let root = task.pid, members = task.memberPids
-        perform(id: task.id, status: "Wird beendet…", success: "„\(task.label)“ beendet") {
+        perform(id: task.id, status: "Killing…", success: "Killed “\(task.label)”") {
             let left = ProcessActions.terminate(root: root, knownMembers: members)
             if !left.isEmpty { throw ActionError.stillRunning(left) }
         }
@@ -154,28 +154,29 @@ final class AppStore: ObservableObject {
 
     func kill(child: ProcInfo, in task: DevTask) {
         let pid = child.pid
-        perform(id: "\(task.id)/\(child.key)", status: "Beende…", success: "PID \(pid) beendet") {
+        perform(id: "\(task.id)/\(child.key)", status: "Killing…", success: "Killed PID \(pid)") {
             let left = ProcessActions.terminate(root: pid)
             if !left.isEmpty { throw ActionError.stillRunning(left) }
         }
     }
 
     func restart(_ task: DevTask) {
-        perform(id: task.id, status: "Startet neu…", success: "„\(task.label)“ neu gestartet", refreshLater: true) {
+        perform(id: task.id, status: "Restarting…", success: "Restarted “\(task.label)”", refreshLater: true) {
             _ = try ProcessActions.restartInBackground(task)
         }
     }
 
     func restartInTerminal(_ task: DevTask) {
         let terminal = terminalBundleID
-        perform(id: task.id, status: "Startet neu…", success: nil, refreshLater: true) {
+        perform(id: task.id, status: "Restarting…", success: nil, refreshLater: true) {
             try ProcessActions.restartInTerminal(task, terminalBundleID: terminal)
         }
     }
 
     func kill(group: ProjectGroup) {
         let trees = group.tasks.map { ($0.pid, $0.memberPids) }
-        perform(id: group.id, status: "Beende alle…", success: "\(group.tasks.count) Prozessbäume in \(group.title) beendet") {
+        let n = trees.count
+        perform(id: group.id, status: "Killing all…", success: "Killed \(n) process \(n == 1 ? "tree" : "trees") in \(group.title)") {
             try Self.killTrees(trees)
         }
     }
@@ -183,14 +184,14 @@ final class AppStore: ObservableObject {
     func killAllTasks() {
         let trees = snapshot.tasks.map { ($0.pid, $0.memberPids) }
         let count = trees.count
-        perform(id: "__all__", status: "Beende alle…", success: "\(count) Prozessbäume beendet") {
+        perform(id: "__all__", status: "Killing all…", success: "Killed \(count) process \(count == 1 ? "tree" : "trees")") {
             try Self.killTrees(trees)
         }
     }
 
     func kill(other: OtherListener) {
         let pids = other.pids
-        perform(id: "other/\(other.id)", status: "Beende…", success: "\(other.name) beendet") {
+        perform(id: "other/\(other.id)", status: "Killing…", success: "Killed \(other.name)") {
             let left = ProcessActions.terminate(pids: pids)
             if !left.isEmpty { throw ActionError.stillRunning(left) }
         }
@@ -212,7 +213,7 @@ final class AppStore: ObservableObject {
 
     func hide(_ task: DevTask) {
         hiddenCommands.append(task.root.commandLine)
-        show("„\(task.label)“ ausgeblendet – in den Einstellungen wieder einblendbar")
+        show("“\(task.label)” hidden – unhide it in Settings")
     }
 
     // MARK: Opening
@@ -240,13 +241,13 @@ final class AppStore: ObservableObject {
             closePopover?()
         } else {
             ProcessActions.copy("localhost:\(port.port)")
-            show("localhost:\(port.port) kopiert")
+            show("localhost:\(port.port) copied")
         }
     }
 
     func copy(_ text: String, label: String) {
         ProcessActions.copy(text)
-        show("\(label) kopiert")
+        show("\(label) copied")
     }
 
     // MARK: Settings
@@ -255,7 +256,7 @@ final class AppStore: ObservableObject {
         do {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
         } catch {
-            show("Login-Objekt: \(error.localizedDescription)", error: true)
+            show("Login item: \(error.localizedDescription)", error: true)
         }
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }

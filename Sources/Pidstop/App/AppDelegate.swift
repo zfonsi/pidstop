@@ -94,11 +94,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                                                     isARepeat: false, keyCode: code) else { continue }
                     let handled = store.handleKey(ev, searchFocused: searchFocused)
                     if handled, ["down", "enter", "tab"].contains(token) { searchFocused = false }
-                    print("key \(token): \(handled ? "handled" : "→ Suchfeld") · Auswahl \(store.selection ?? "–") · Bestätigung \(store.killRequest?.title ?? "–") · Einstellungen \(store.showingSettings ? "offen" : "zu")")
+                    print("key \(token): \(handled ? "handled" : "→ search field") · selection \(store.selection ?? "–") · confirm \(store.killRequest?.title ?? "–") · settings \(store.showingSettings ? "open" : "closed")")
                 }
             }
             if args.contains("--kill-confirm") {
-                store.killRequest = KillRequest(title: "„pnpm dev“ beenden?", detail: "4 Prozesse · :3000 :6379 :8000 :9000") {}
+                store.killRequest = KillRequest(title: "Kill “pnpm dev”?", detail: "4 processes · :3000 :6379 :8000 :9000") {}
             }
             if let i = args.firstIndex(of: "--sort"), i + 1 < args.count, let mode = GroupSort(rawValue: args[i + 1]) {
                 store.groupSort = mode
@@ -152,7 +152,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let count = snap.taskCount
         let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
         button.attributedTitle = NSAttributedString(string: count > 0 ? " \(count)" : "", attributes: [.font: font])
-        button.toolTip = count == 1 ? "1 Dev-Prozess läuft" : "\(count) Dev-Prozesse laufen"
+        button.toolTip = count == 1 ? "1 dev process running" : "\(count) dev processes running"
     }
 
     @objc private func statusItemClicked(_ sender: NSStatusBarButton) {
@@ -185,9 +185,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     private func showContextMenu() {
         let menu = NSMenu()
-        menu.addItem(withTitle: "Aktualisieren", action: #selector(refreshNow), keyEquivalent: "r").target = self
+        menu.addItem(withTitle: "Refresh", action: #selector(refreshNow), keyEquivalent: "r").target = self
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Pidstop beenden", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: "Quit Pidstop", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         statusItem.menu = menu
         statusItem.button?.performClick(nil)
         statusItem.menu = nil

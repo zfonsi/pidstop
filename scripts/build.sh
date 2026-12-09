@@ -1,6 +1,6 @@
 #!/bin/bash
-# Baut build/Pidstop.app (Release). Mit --install wird die App nach ~/Applications kopiert,
-# der `pid`-Befehl verlinkt und die App gestartet.
+# Builds build/Pidstop.app (release). With --install the app is copied to ~/Applications,
+# the `pid` command is linked and the app is launched.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -10,13 +10,13 @@ echo "→ swift build (release)"
 swift build -c release
 
 if [ ! -f Resources/AppIcon.icns ]; then
-  echo "→ App-Icon erzeugen"
+  echo "→ rendering app icon"
   rm -rf build/AppIcon.iconset
   swift scripts/make-icon.swift build/AppIcon.iconset
   iconutil -c icns build/AppIcon.iconset -o Resources/AppIcon.icns
 fi
 
-echo "→ Bundle zusammenbauen"
+echo "→ assembling bundle"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$(swift build -c release --show-bin-path)/Pidstop" "$APP/Contents/MacOS/Pidstop"
@@ -31,7 +31,7 @@ if [ "${1:-}" = "--install" ]; then
   pkill -x Pidstop 2>/dev/null && sleep 1 || true
   rm -rf "$DEST"
   cp -R "$APP" "$DEST"
-  echo "✓ installiert: $DEST"
+  echo "✓ installed: $DEST"
 
   for dir in /opt/homebrew/bin /usr/local/bin "$HOME/.local/bin"; do
     if [ -d "$dir" ] && [ -w "$dir" ]; then

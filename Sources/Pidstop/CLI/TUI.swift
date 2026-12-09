@@ -61,7 +61,7 @@ final class TUI {
     private var search = ""
     private var searching = false
     private var pending: Pending? { didSet { confirmChoice = 0 } }
-    /// 0 = „Beenden“, 1 = „Abbrechen“ in the confirm dialog.
+    /// 0 = "Kill", 1 = "Cancel" in the confirm dialog.
     private var confirmChoice = 0
     private var confirmButtons: [Rect] = []
     private var status: (text: String, error: Bool, at: Date)?
@@ -89,7 +89,7 @@ final class TUI {
 
     func run() -> Int32 {
         guard isatty(STDIN_FILENO) != 0, isatty(STDOUT_FILENO) != 0 else {
-            FileHandle.standardError.write(Data("pid: die TUI braucht ein interaktives Terminal – probier `pid ls`\n".utf8))
+            FileHandle.standardError.write(Data("pid: the TUI needs an interactive terminal – try `pid ls`\n".utf8))
             return 1
         }
         pipe(&wake)
@@ -283,11 +283,11 @@ final class TUI {
         }
         if let p = pending {
             func confirm() { pending = nil; execute(p) }
-            func cancel() { pending = nil; setStatus("Abgebrochen") }
+            func cancel() { pending = nil; setStatus("Canceled") }
             switch key {
             case .left, .right, .tab, .char("h"), .char("l"): confirmChoice = 1 - confirmChoice
             case .enter, .char(" "): confirmChoice == 0 ? confirm() : cancel()
-            case .char(let c) where "yYjJ".contains(c): confirm()
+            case .char(let c) where "yY".contains(c): confirm()
             case .escape, .char("n"), .char("N"), .char("q"): cancel()
             case .ctrl("c"): running = false
             case .mouse(0, let x, let y, true):
@@ -317,7 +317,7 @@ final class TUI {
             case .close: logPanel = nil
             case .openExternal:
                 if let path = logPanel?.path {
-                    do { try ProcessActions.tailLog(path, terminalBundleID: Settings.terminalBundleID); setStatus("Ausgabe im Terminal geöffnet") }
+                    do { try ProcessActions.tailLog(path, terminalBundleID: Settings.terminalBundleID); setStatus("Opened output in terminal") }
                     catch { setStatus(error.localizedDescription, error: true) }
                 }
             case .restart(let inTerminal):
@@ -387,7 +387,7 @@ final class TUI {
         case .char("?"): showHelp = true
         case .ctrl("r"):
             lastScan = .distantPast
-            setStatus("Aktualisiere …")
+            setStatus("Refreshing…")
         case .escape:
             if !search.isEmpty { search = ""; rebuild() }
         case .char("q"), .ctrl("c"): running = false
@@ -454,7 +454,7 @@ final class TUI {
         selectedID = nil
         selectedHint = 0
         scrollTop = 0
-        setStatus("Sortiert: \(sort.title)  ·  s für die nächste Sortierung")
+        setStatus("Sorted: \(sort.title)  ·  s for next sort order")
         rebuild()
     }
 
@@ -475,7 +475,7 @@ final class TUI {
                 }
             }
         }
-        setStatus(allCollapsed ? "Alle Projekte aufgeklappt" : "Alle Projekte eingeklappt  ·  z klappt wieder auf")
+        setStatus(allCollapsed ? "All projects expanded" : "All projects collapsed  ·  z expands them again")
         rebuild()
     }
 
@@ -533,20 +533,20 @@ final class TUI {
 
     private func openPort(_ index: Int?) {
         let ports = selectedPorts
-        guard !ports.isEmpty else { setStatus("Keine Ports", error: true); return }
+        guard !ports.isEmpty else { setStatus("No ports", error: true); return }
         let port: PortRef
         if let index {
-            guard ports.indices.contains(index) else { setStatus("Es gibt nur \(ports.count) Ports", error: true); return }
+            guard ports.indices.contains(index) else { setStatus(ports.count == 1 ? "There is only 1 port" : "There are only \(ports.count) ports", error: true); return }
             port = ports[index]
         } else {
             port = ports.first { $0.kind.opensInBrowser } ?? ports[0]
         }
         if port.kind.opensInBrowser {
             ProcessActions.openInBrowser(port: port.port)
-            setStatus("http://localhost:\(port.port) geöffnet")
+            setStatus("Opened http://localhost:\(port.port)")
         } else {
             ProcessActions.copy("localhost:\(port.port)")
-            setStatus("localhost:\(port.port) kopiert")
+            setStatus("Copied localhost:\(port.port)")
         }
     }
 
@@ -555,7 +555,7 @@ final class TUI {
         let id = Settings.editorBundleID
         do {
             try ProcessActions.openInEditor(folder, bundleID: id)
-            setStatus("\(Format.abbreviate(folder)) in \(AppCatalog.name(for: id)) geöffnet")
+            setStatus("Opened \(Format.abbreviate(folder)) in \(AppCatalog.name(for: id))")
         } catch { setStatus(error.localizedDescription, error: true) }
     }
 
@@ -564,19 +564,19 @@ final class TUI {
         let id = Settings.terminalBundleID
         do {
             try ProcessActions.openInTerminal(folder, bundleID: id)
-            setStatus("\(AppCatalog.name(for: id)) in \(Format.abbreviate(folder)) geöffnet")
+            setStatus("Opened \(AppCatalog.name(for: id)) in \(Format.abbreviate(folder))")
         } catch { setStatus(error.localizedDescription, error: true) }
     }
 
     private func revealFinder() {
         guard let folder = selectedFolder else { return }
         ProcessActions.revealInFinder(folder)
-        setStatus("Im Finder gezeigt")
+        setStatus("Revealed in Finder")
     }
 
     private func restart(inTerminal: Bool) {
         guard let row = selectedRow, case .task(let t, _) = row.kind else {
-            setStatus("Neustart geht nur für ganze Einträge (nicht für Unterprozesse)", error: true)
+            setStatus("Restart only works for whole entries, not subprocesses", error: true)
             return
         }
         restart(t, inTerminal: inTerminal)
@@ -584,7 +584,7 @@ final class TUI {
 
     private func restart(_ t: DevTask, inTerminal: Bool) {
         let terminal = Settings.terminalBundleID
-        run(id: t.id, label: "startet neu", ok: "„\(t.label)“ \(inTerminal ? "im Terminal " : "")neu gestartet") {
+        run(id: t.id, label: "restarting", ok: "Restarted “\(t.label)”\(inTerminal ? " in terminal" : "")") {
             if inTerminal { try ProcessActions.restartInTerminal(t, terminalBundleID: terminal) }
             else { _ = try ProcessActions.restartInBackground(t) }
         }
@@ -609,18 +609,18 @@ final class TUI {
     private func execute(_ p: Pending) {
         switch p {
         case .kill(let t):
-            run(id: t.id, label: "beende", ok: "„\(t.label)“ beendet") {
+            run(id: t.id, label: "killing", ok: "Killed “\(t.label)”") {
                 let left = ProcessActions.terminate(root: t.pid, knownMembers: t.memberPids)
                 if !left.isEmpty { throw ActionError.stillRunning(left) }
             }
         case .killChild(let c, let t):
-            run(id: "\(t.id)/\(c.key)", label: "beende", ok: "PID \(c.pid) beendet") {
+            run(id: "\(t.id)/\(c.key)", label: "killing", ok: "Killed PID \(c.pid)") {
                 let left = ProcessActions.terminate(root: c.pid)
                 if !left.isEmpty { throw ActionError.stillRunning(left) }
             }
         case .killGroup(let g):
-            for t in g.tasks { busy[t.id] = "beende" }
-            run(id: g.id, label: "beende alle", ok: "\(g.tasks.count) Prozessbäume in \(g.title) beendet") {
+            for t in g.tasks { busy[t.id] = "killing" }
+            run(id: g.id, label: "killing all", ok: "Killed \(Self.processTrees(g.tasks.count)) in \(g.title)") {
                 let left = g.tasks.flatMap { ProcessActions.terminate(root: $0.pid, knownMembers: $0.memberPids) }
                 if !left.isEmpty { throw ActionError.stillRunning(left) }
             }
@@ -629,8 +629,8 @@ final class TUI {
             }
         case .killAll:
             let tasks = snapshot.tasks
-            for t in tasks { busy[t.id] = "beende" }
-            run(id: "__all__", label: "beende alle", ok: "\(tasks.count) Prozessbäume beendet") {
+            for t in tasks { busy[t.id] = "killing" }
+            run(id: "__all__", label: "killing all", ok: "Killed \(Self.processTrees(tasks.count))") {
                 let left = tasks.flatMap { ProcessActions.terminate(root: $0.pid, knownMembers: $0.memberPids) }
                 if !left.isEmpty { throw ActionError.stillRunning(left) }
             }
@@ -638,7 +638,7 @@ final class TUI {
                 for t in tasks { self?.post(.done(id: t.id, ok: nil, error: nil)) }
             }
         case .killOther(let o):
-            run(id: "o:" + o.id, label: "beende", ok: "\(o.name) beendet") {
+            run(id: "o:" + o.id, label: "killing", ok: "Killed \(o.name)") {
                 let left = ProcessActions.terminate(pids: o.pids)
                 if !left.isEmpty { throw ActionError.stillRunning(left) }
             }
@@ -663,7 +663,7 @@ final class TUI {
         switch row.kind {
         case .task(let t, _): logPanel = LogPanel(task: t)
         case .child(let c, let t, _, _): logPanel = LogPanel(task: t, process: c)
-        default: setStatus("Wähle einen Prozess, um seine Ausgabe zu sehen", error: true)
+        default: setStatus("Select a process to see its output", error: true)
         }
         lastLogCheck = Date()
     }
@@ -675,19 +675,19 @@ final class TUI {
         case .child(let c, _, _, _): ProcessActions.copy(c.commandLine)
         default: return
         }
-        setStatus("Befehl kopiert")
+        setStatus("Command copied")
     }
 
     private func copyPath() {
         guard let folder = selectedFolder else { return }
         ProcessActions.copy(folder)
-        setStatus("Pfad kopiert")
+        setStatus("Path copied")
     }
 
     private func hideSelected() {
         guard let row = selectedRow, case .task(let t, _) = row.kind else { return }
         Settings.hiddenCommands.append(t.root.commandLine)
-        setStatus("„\(t.label)“ ausgeblendet – unter , (Einstellungen) wieder einblendbar")
+        setStatus("“\(t.label)” hidden – unhide it in settings (,)")
         lastScan = .distantPast
     }
 
@@ -748,14 +748,14 @@ final class TUI {
         left.add(" ◆ pidstop ", Style(fg: 231, bg: Pal.accentBg, bold: true))
         left.add("   ")
         left.add("\(s.taskCount)", .fg(255, bold: true))
-        left.add(" laufen", .fg(Pal.dim))
+        left.add(" running", .fg(Pal.dim))
         left.add("   ")
         left.add("\(s.portCount)", .fg(255, bold: true))
-        left.add(" Ports", .fg(Pal.dim))
+        left.add(" ports", .fg(Pal.dim))
         if orphans > 0 {
             left.add("   ")
             left.add("\(orphans)", .fg(Pal.warn, bold: true))
-            left.add(" verwaist", .fg(Pal.warn))
+            left.add(" orphaned", .fg(Pal.warn))
         }
 
         var right = Line()
@@ -825,7 +825,7 @@ final class TUI {
             c.line(0, y, line, max: W)
             return
         }
-        let global: [(String, String)] = [("↑↓", "wählen"), ("⏎", "auf/zu"), ("z", "alle auf/zu"), ("s", "sortieren"), ("m", "System"), ("/", "suchen"), (",", "Einstellungen"), ("?", "alle Tasten"), ("q", "beenden")]
+        let global: [(String, String)] = [("↑↓", "select"), ("⏎", "expand/collapse"), ("z", "collapse all"), ("s", "sort"), ("m", "System"), ("/", "search"), (",", "settings"), ("?", "all keys"), ("q", "quit")]
         for (key, label) in (contextual ? hints() : global) {
             if line.width + key.count + label.count + 4 > W { break }
             line.add(key, .fg(Pal.accent, bold: true))
@@ -843,10 +843,10 @@ final class TUI {
             title.add("/ ", .fg(Pal.accent, bold: true))
             title.add(search, .fg(255, bold: true))
             if searching { title.add("▏", .fg(Pal.accent)) }
-            caption.add(searching ? "⏎ fertig · esc verwerfen" : "esc löscht die Suche", .fg(Pal.muted))
+            caption.add(searching ? "⏎ done · esc discard" : "esc clears search", .fg(Pal.muted))
         } else {
-            title.add("Prozesse", .fg(255, bold: true))
-            caption.add("\(snapshot.groups.count) Projekte  ·  ", .fg(Pal.muted))
+            title.add("Processes", .fg(255, bold: true))
+            caption.add(Self.projects(snapshot.groups.count) + "  ·  ", .fg(Pal.muted))
             caption.add("s", .fg(Pal.accent, bold: true))
             caption.add(" " + sort.short, .fg(sort == .nameAscending ? Pal.muted : Pal.text))
         }
@@ -859,12 +859,12 @@ final class TUI {
         if rows.isEmpty {
             let y = inner.y + inner.h / 2 - 1
             if !hasData {
-                c.text(inner.x + 3, y, spinnerFrame + "  Scanne Prozesse …", .fg(Pal.dim))
+                c.text(inner.x + 3, y, spinnerFrame + "  Scanning processes…", .fg(Pal.dim))
             } else if !search.isEmpty {
-                c.text(inner.x + 3, y, "Nichts gefunden für „\(search)“", .fg(Pal.dim))
+                c.text(inner.x + 3, y, "Nothing found for “\(search)”", .fg(Pal.dim))
             } else {
-                c.text(inner.x + 3, y, "✓ Alles ruhig", .fg(Pal.green, bold: true))
-                c.text(inner.x + 3, y + 1, "Gerade läuft kein Dev-Prozess.", .fg(Pal.muted))
+                c.text(inner.x + 3, y, "✓ All quiet", .fg(Pal.green, bold: true))
+                c.text(inner.x + 3, y + 1, "No dev processes running right now.", .fg(Pal.muted))
             }
             return
         }
@@ -927,7 +927,7 @@ final class TUI {
             if let b = busy[g.id] {
                 tail.add(spinnerFrame + " " + b, .fg(Pal.yellow))
             } else if isCollapsed {
-                tail.add("\(g.tasks.count) ausgeblendet", .fg(Pal.muted))
+                tail.add("\(g.tasks.count) hidden", .fg(Pal.muted))
             }
             c.line(x0, r.y, line, max: right - x0 - tail.width - 1)
             c.lineRight(right, r.y, tail)
@@ -951,8 +951,8 @@ final class TUI {
         case .othersHeader(let n):
             var line = Line()
             line.add((othersExpanded || !search.isEmpty) ? "▾ " : "▸ ", .fg(Pal.muted))
-            line.add("Weitere Listener", .fg(Pal.text, bold: true))
-            line.add("  Apps mit offenen Ports", .fg(Pal.muted))
+            line.add("Other listeners", .fg(Pal.text, bold: true))
+            line.add("  apps with open ports", .fg(Pal.muted))
             var tail = Line()
             tail.add("\(n)", .fg(Pal.muted))
             c.line(x0, r.y, line, max: right - x0 - tail.width - 1)
@@ -997,13 +997,13 @@ final class TUI {
         if w >= 58 {
             var flag = Line()
             if let b = busy[t.id] {
-                flag.add(b + " …", .fg(Pal.yellow, bold: true))
+                flag.add(b + "…", .fg(Pal.yellow, bold: true))
             } else if t.cwdMissing {
-                flag.add("Ordner weg", .fg(Pal.red))
+                flag.add("folder gone", .fg(Pal.red))
             } else if t.cpuPercent >= 10 {
-                flag.add("CPU \(Int(t.cpuPercent.rounded())) %", .fg(t.cpuPercent >= 50 ? Pal.red : Pal.yellow, bold: t.cpuPercent >= 50))
+                flag.add("CPU \(Int(t.cpuPercent.rounded()))%", .fg(t.cpuPercent >= 50 ? Pal.red : Pal.yellow, bold: t.cpuPercent >= 50))
             } else if t.launcher == .orphan {
-                flag.add("verwaist", .fg(179))
+                flag.add("orphaned", .fg(179))
             }
             c.line(right - 10, r.y, flag, max: 11)
             right -= 12
@@ -1083,7 +1083,7 @@ final class TUI {
     private func detailContent(width: Int) -> (String, [Line], [(String, String)]) {
         func kv(_ key: String, _ value: String, _ color: Int = Pal.text) -> Line {
             var l = Line()
-            l.add(key.padded(11), .fg(Pal.muted))
+            l.add(key.padded(12), .fg(Pal.muted))
             l.add(value, .fg(color))
             return l
         }
@@ -1092,7 +1092,7 @@ final class TUI {
             l.add(text.uppercased(), .fg(Pal.muted, bold: true))
             return l
         }
-        func path(_ p: String) -> String { Format.abbreviate(p).truncatedHead(max(8, width - 11)) }
+        func path(_ p: String) -> String { Format.abbreviate(p).truncatedHead(max(8, width - 12)) }
         func portLines(_ ports: [PortRef]) -> [Line] {
             ports.prefix(9).enumerated().map { i, p in
                 var l = Line()
@@ -1106,45 +1106,45 @@ final class TUI {
 
         guard let row = selectedRow else {
             var l = Line()
-            l.add("Nichts ausgewählt", .fg(Pal.muted))
+            l.add("Nothing selected", .fg(Pal.muted))
             return ("Details", [l], [])
         }
 
         switch row.kind {
         case .task(let t, let g):
             var body: [Line] = []
-            body.append(kv("Ordner", path(t.cwd) + (t.cwdMissing ? " (gelöscht)" : ""), t.cwdMissing ? Pal.red : Pal.text))
+            body.append(kv("Folder", path(t.cwd) + (t.cwdMissing ? " (deleted)" : ""), t.cwdMissing ? Pal.red : Pal.text))
             if let b = g.branch { body.append(kv("Branch", b + (g.isWorktree ? "  · Worktree" : ""), g.isWorktree ? Pal.teal : Pal.blue)) }
             let (lt, lc) = launcherText(t.launcher)
-            body.append(kv("Gestartet", t.launcher == .orphan ? "verwaist – Terminal ist zu" : lt, lc))
-            body.append(kv("Läuft seit", Format.uptime(since: t.root.startTime)))
+            body.append(kv("Started by", t.launcher == .orphan ? "orphaned – terminal closed" : lt, lc))
+            body.append(kv("Running for", Format.uptime(since: t.root.startTime)))
             var load = Format.bytes(t.residentBytes)
             if t.cpuPercent >= 0.5 { load += "  ·  CPU \(Format.cpu(t.cpuPercent))" }
             if t.processCount > 1 { load += "  ·  \(Format.processes(t.processCount))" }
-            body.append(kv("Last", load))
-            if !t.tags.isEmpty { body.append(kv("Erkannt", t.tags.joined(separator: ", "), Pal.dim)) }
-            if let log = t.logPath { body.append(kv("Ausgabe", path(log), Pal.dim)) }
+            body.append(kv("Load", load))
+            if !t.tags.isEmpty { body.append(kv("Detected", t.tags.joined(separator: ", "), Pal.dim)) }
+            if let log = t.logPath { body.append(kv("Output", path(log), Pal.dim)) }
             if !t.ports.isEmpty {
                 body.append(Line())
                 body.append(heading("Ports"))
                 body += portLines(t.ports)
             }
             body.append(Line())
-            body.append(heading("Befehl"))
+            body.append(heading("Command"))
             body += wrap(t.root.commandLine, width: width, maxLines: 3).map { var l = Line(); l.add($0, .fg(Pal.dim)); return l }
 
             var actions: [(String, String)] = []
             if !t.ports.isEmpty { actions.append(("o", "Browser")) }
-            actions += [("e", "Editor"), ("t", "Terminal"), ("r", "Neustart"), ("R", "im Terminal"), ("x", "Beenden")]
-            if t.logPath != nil { actions.append(("l", "Ausgabe")) }
-            if !t.children.isEmpty { actions.append(("⏎", expanded.contains(t.id) ? "zuklappen" : "Unterprozesse")) }
+            actions += [("e", "Editor"), ("t", "Terminal"), ("r", "restart"), ("R", "in terminal"), ("x", "kill")]
+            if t.logPath != nil { actions.append(("l", "output")) }
+            if !t.children.isEmpty { actions.append(("⏎", expanded.contains(t.id) ? "collapse" : "subprocesses")) }
             return (t.label, body, actions)
 
         case .child(let child, let t, _, _):
             var body: [Line] = []
-            body.append(kv("PID", "\(child.pid)  ·  Teil von „\(t.label)“"))
-            body.append(kv("Ordner", path(child.cwd)))
-            body.append(kv("Speicher", Format.bytes(child.residentBytes)))
+            body.append(kv("PID", "\(child.pid)  ·  part of “\(t.label)”"))
+            body.append(kv("Folder", path(child.cwd)))
+            body.append(kv("Memory", Format.bytes(child.residentBytes)))
             let ports = t.ports.filter { $0.pid == child.pid }
             if !ports.isEmpty {
                 body.append(Line())
@@ -1152,19 +1152,19 @@ final class TUI {
                 body += portLines(ports)
             }
             body.append(Line())
-            body.append(heading("Befehl"))
+            body.append(heading("Command"))
             body += wrap(child.commandLine, width: width, maxLines: 4).map { var l = Line(); l.add($0, .fg(Pal.dim)); return l }
             var actions: [(String, String)] = []
             if !ports.isEmpty { actions.append(("o", "Browser")) }
-            actions += [("x", "nur diesen beenden"), ("←", "zurück")]
+            actions += [("x", "kill only this one"), ("←", "back")]
             return (Classifier.label(for: child), body, actions)
 
         case .group(let g):
             var body: [Line] = []
-            if !g.isMisc { body.append(kv("Pfad", path(g.path))) }
+            if !g.isMisc { body.append(kv("Path", path(g.path))) }
             if let b = g.branch { body.append(kv("Branch", b + (g.isWorktree ? "  · Worktree" : ""), g.isWorktree ? Pal.teal : Pal.blue)) }
             body.append(Line())
-            body.append(heading("Läuft hier"))
+            body.append(heading("Running here"))
             for t in g.tasks {
                 var l = Line()
                 l.add(t.launcher == .orphan ? "○ " : "● ", .fg(t.launcher == .orphan ? Pal.warn : iconColor(t.tags, hasPorts: !t.ports.isEmpty)))
@@ -1175,7 +1175,7 @@ final class TUI {
             }
             var actions: [(String, String)] = []
             if !g.isMisc { actions += [("e", "Editor"), ("t", "Terminal"), ("f", "Finder")] }
-            actions += [("x", g.tasks.count > 1 ? "alle beenden" : "beenden"), ("⏎", "auf/zu")]
+            actions += [("x", g.tasks.count > 1 ? "kill all" : "kill"), ("⏎", "expand/collapse")]
             return (g.title + (g.branch.map { " · \($0)" } ?? ""), body, actions)
 
         case .other(let o):
@@ -1185,14 +1185,12 @@ final class TUI {
             body.append(Line())
             body.append(heading("Ports"))
             body += portLines(o.ports)
-            return (o.name, body, [("o", "Port öffnen"), ("x", "beenden")])
+            return (o.name, body, [("o", "open port"), ("x", "kill")])
 
         case .othersHeader:
-            var l = Line()
-            l.add("Apps und Hilfsprozesse mit offenen Ports,", .fg(Pal.dim))
-            var l2 = Line()
-            l2.add("die keine Dev-Prozesse sind.", .fg(Pal.dim))
-            return ("Weitere Listener", [l, l2], [("⏎", "auf/zu"), ("a", "auf/zu")])
+            let body = wrap("Apps and helper processes with open ports that aren't dev processes.", width: width, maxLines: 3)
+                .map { var l = Line(); l.add($0, .fg(Pal.dim)); return l }
+            return ("Other listeners", body, [("⏎", "expand/collapse"), ("a", "expand/collapse")])
 
         case .blank:
             return ("Details", [], [])
@@ -1223,16 +1221,16 @@ final class TUI {
     }
 
     private func hints() -> [(String, String)] {
-        guard let row = selectedRow else { return [("/", "suchen"), ("?", "Hilfe"), ("q", "beenden")] }
+        guard let row = selectedRow else { return [("/", "search"), ("?", "help"), ("q", "quit")] }
         switch row.kind {
         case .group:
-            return [("⏎", "auf/zu"), ("z", "alle auf/zu"), ("e", "Editor"), ("t", "Terminal"), ("x", "alle beenden"), ("?", "mehr")]
+            return [("⏎", "expand/collapse"), ("z", "collapse all"), ("e", "Editor"), ("t", "Terminal"), ("x", "kill all"), ("?", "more")]
         case .task:
-            return [("o", "Browser"), ("e", "Editor"), ("r", "Neustart"), ("x", "beenden"), ("/", "suchen"), ("?", "mehr")]
+            return [("o", "Browser"), ("e", "Editor"), ("r", "restart"), ("x", "kill"), ("/", "search"), ("?", "more")]
         case .child:
-            return [("o", "Browser"), ("x", "nur diesen beenden"), ("←", "zurück"), ("?", "mehr")]
+            return [("o", "Browser"), ("x", "kill only this one"), ("←", "back"), ("?", "more")]
         case .other, .othersHeader:
-            return [("a", "auf/zu"), ("o", "Port öffnen"), ("x", "beenden"), ("?", "mehr")]
+            return [("a", "expand/collapse"), ("o", "open port"), ("x", "kill"), ("?", "more")]
         case .blank:
             return []
         }
@@ -1250,12 +1248,12 @@ final class TUI {
         let r = centered(c, w: max(66, min(76, headline.count + 10)), h: 9)
         c.fill(r, bg: Pal.modalBg)
         var title = Line()
-        title.add("Beenden?", .fg(Pal.red, bold: true))
+        title.add("Kill?", .fg(Pal.red, bold: true))
         c.box(r, color: Pal.red, title: title)
         c.text(r.x + 3, r.y + 2, headline, .fg(255, bold: true), max: r.w - 6)
         c.text(r.x + 3, r.y + 3, detail, .fg(Pal.dim), max: r.w - 6)
         // two buttons, ← → switches, ⏎ confirms the highlighted one
-        let labels = ["  Beenden  ", "  Abbrechen  "]
+        let labels = ["  Kill  ", "  Cancel  "]
         let styles = [
             confirmChoice == 0 ? Style(fg: 231, bg: 160, bold: true) : Style(fg: Pal.red, bg: 238),
             confirmChoice == 1 ? Style(fg: 235, bg: 252, bold: true) : Style(fg: 250, bg: 238),
@@ -1269,7 +1267,7 @@ final class TUI {
             bx += label.count + 2
         }
         var hint = Line()
-        for (key, label) in [("← →", "wählen"), ("⏎", "bestätigen"), ("y", "sofort beenden"), ("esc", "abbrechen")] {
+        for (key, label) in [("← →", "select"), ("⏎", "confirm"), ("y", "kill now"), ("esc", "cancel")] {
             hint.add(key, .fg(Pal.accent, bold: true))
             hint.add(" " + label + "   ", .fg(Pal.muted))
         }
@@ -1282,11 +1280,11 @@ final class TUI {
             let ports = t.ports.prefix(4).map { ":\($0.port)" }.joined(separator: " ")
             return (t.label, Format.processes(t.processCount) + (ports.isEmpty ? "" : "  ·  " + ports) + "  ·  " + Format.abbreviate(t.cwd))
         case .killChild(let child, let t):
-            return (Classifier.label(for: child), "nur PID \(child.pid) – Rest von „\(t.label)“ läuft weiter")
+            return (Classifier.label(for: child), "only PID \(child.pid) – the rest of “\(t.label)” keeps running")
         case .killGroup(let g):
-            return ("Alles in \(g.title)\(g.branch.map { " · \($0)" } ?? "")", (g.tasks.count == 1 ? "1 Eintrag: " : "\(g.tasks.count) Einträge: ") + g.tasks.map(\.label).joined(separator: ", "))
+            return ("Everything in \(g.title)\(g.branch.map { " · \($0)" } ?? "")", (g.tasks.count == 1 ? "1 entry: " : "\(g.tasks.count) entries: ") + g.tasks.map(\.label).joined(separator: ", "))
         case .killAll:
-            return ("Alle \(snapshot.taskCount) Dev-Prozesse", "in \(snapshot.groups.count) Projekten – wirklich alles")
+            return (snapshot.taskCount == 1 ? "1 dev process" : "All \(snapshot.taskCount) dev processes", "in \(Self.projects(snapshot.groups.count)) – really everything")
         case .killOther(let o):
             return (o.name, Format.processes(o.pids.count) + "  ·  " + o.ports.prefix(4).map { ":\($0.port)" }.joined(separator: " "))
         }
@@ -1294,24 +1292,24 @@ final class TUI {
 
     private func drawHelp(_ c: inout Canvas) {
         let nav: [(String, String)] = [
-            ("↑↓  j k", "auswählen"), ("⏎  ␣", "auf-/zuklappen"), ("← →", "zu- / aufklappen"), ("z", "alle Projekte auf/zu"), ("s", "sortieren (A–Z, Laufzeit …)"), ("m", "CPU, GPU & Speicher"),
-            ("Tab ⇧Tab", "nächstes / voriges Projekt"), ("/", "suchen"), ("a", "weitere Listener"),
-            (",", "Einstellungen & Ausgeblendete"), ("Ctrl-R", "sofort neu scannen"), ("Maus", "klicken & scrollen"), ("q", "TUI beenden"),
+            ("↑↓  j k", "select"), ("⏎  ␣", "expand / collapse"), ("← →", "collapse / expand"), ("z", "expand/collapse all"), ("s", "sort (A–Z, newest…)"), ("m", "CPU, GPU & memory"),
+            ("Tab ⇧Tab", "next / previous project"), ("/", "search"), ("a", "other listeners"),
+            (",", "settings & hidden items"), ("Ctrl-R", "rescan now"), ("Mouse", "click & scroll"), ("q", "quit"),
         ]
         let act: [(String, String)] = [
-            ("o", "im Browser öffnen"), ("1 … 9", "n-ten Port öffnen"), ("e", "im Editor öffnen"),
-            ("t  f", "Terminal / Finder"), ("r", "neu starten"), ("R", "im Terminal neu starten"),
-            ("x", "beenden"), ("X", "alle beenden"), ("l", "Ausgabe live ansehen"),
-            ("c  p", "Befehl / Pfad kopieren"), ("H", "Befehl ausblenden"),
+            ("o", "open in browser"), ("1 … 9", "open nth port"), ("e", "open in editor"),
+            ("t  f", "Terminal / Finder"), ("r", "restart"), ("R", "restart in terminal"),
+            ("x", "kill"), ("X", "kill all"), ("l", "view live output"),
+            ("c  p", "copy command / path"), ("H", "hide command"),
         ]
         let twoColumns = c.width >= 80
         let rowsNeeded = twoColumns ? max(nav.count, act.count) : nav.count + act.count + 2
         let r = centered(c, w: twoColumns ? 76 : 44, h: rowsNeeded + 6)
         c.fill(r, bg: Pal.modalBg)
         var title = Line()
-        title.add("Tastenkürzel", .fg(Pal.accent, bold: true))
+        title.add("Keyboard shortcuts", .fg(Pal.accent, bold: true))
         var caption = Line()
-        caption.add("beliebige Taste schließt", .fg(Pal.muted))
+        caption.add("press any key to close", .fg(Pal.muted))
         c.box(r, color: Pal.border + 3, title: title, caption: caption)
 
         func column(_ x: Int, _ y: Int, _ heading: String, _ items: [(String, String)], width: Int) -> Int {
@@ -1328,15 +1326,17 @@ final class TUI {
         if twoColumns {
             let colW = (r.w - 8) / 2
             _ = column(r.x + 3, r.y + 2, "Navigation", nav, width: colW)
-            _ = column(r.x + 5 + colW, r.y + 2, "Aktionen", act, width: colW)
+            _ = column(r.x + 5 + colW, r.y + 2, "Actions", act, width: colW)
         } else {
             let y = column(r.x + 3, r.y + 2, "Navigation", nav, width: r.w - 6)
-            _ = column(r.x + 3, y + 1, "Aktionen", act, width: r.w - 6)
+            _ = column(r.x + 3, y + 1, "Actions", act, width: r.w - 6)
         }
     }
 
     // MARK: Helpers
 
+    private static func projects(_ n: Int) -> String { n == 1 ? "1 project" : "\(n) projects" }
+    private static func processTrees(_ n: Int) -> String { n == 1 ? "1 process tree" : "\(n) process trees" }
 
     private func portColor(_ kind: PortKind) -> Int {
         switch kind {
@@ -1348,7 +1348,7 @@ final class TUI {
 
     private func launcherText(_ l: Launcher) -> (String, Int) {
         switch l {
-        case .orphan: return ("⚠ verwaist", Pal.warn)
+        case .orphan: return ("⚠ orphaned", Pal.warn)
         case .agent(let n), .agentTool(let n): return ("✦ " + n, Pal.pink)
         case .terminal(let n): return (n, Pal.dim)
         case .editorTerminal(let n), .editor(let n): return (n, Pal.blue)
@@ -1371,7 +1371,7 @@ final class TUI {
             case "Redis": return 203
             case "MinIO": return 211
             case "ADB", "Tizen SDB": return 120
-            case "SSH-Tunnel": return 105
+            case "SSH tunnel": return 105
             default: continue
             }
         }

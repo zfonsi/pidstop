@@ -29,7 +29,7 @@ enum CLI {
                 Thread.sleep(forTimeInterval: 0.5)
                 return 0
             }
-            err("Pidstop.app ist nicht installiert (./scripts/build.sh --install)")
+            err("Pidstop.app is not installed (./scripts/build.sh --install)")
             return 1
         case "version":
             print("pidstop \(appVersion)")
@@ -83,7 +83,7 @@ enum CLI {
         func c(_ code: Int, _ s: String, bold: Bool = false) -> String {
             color ? "\u{1b}[\(bold ? "1;" : "")38;5;\(code)m\(s)\u{1b}[0m" : s
         }
-        if snap.groups.isEmpty { print(c(Pal.green, "✓ Keine Dev-Prozesse")); return 0 }
+        if snap.groups.isEmpty { print(c(Pal.green, "✓ No dev processes")); return 0 }
         for g in snap.groups {
             var head = c(255, g.title, bold: true)
             if let b = g.branch { head += "  " + c(g.isWorktree ? Pal.teal : Pal.blue, "⎇ " + b) }
@@ -101,12 +101,12 @@ enum CLI {
 
     private static func resolve(_ rest: [String], verb: String) -> (Snapshot, DevTask, ProcInfo?)? {
         guard let target = rest.first(where: { !$0.hasPrefix("-") }) else {
-            err("Verwendung: pid \(verb) <port|pid>")
+            err("Usage: pid \(verb) <port|pid>")
             return nil
         }
         let snap = scan()
         guard let hit = snap.task(for: target) else {
-            err("Nichts gefunden für \(target) – `pid ls` zeigt alle Ports & PIDs")
+            err("Nothing found for \(target) – `pid ls` lists all ports & PIDs")
             return nil
         }
         return (snap, hit.task, hit.member)
@@ -116,15 +116,15 @@ enum CLI {
         guard let (_, task, member) = resolve(rest, verb: "kill") else { return 1 }
         if rest.contains("--only") || rest.contains("-o"), let member {
             let left = ProcessActions.terminate(root: member.pid)
-            print(left.isEmpty ? "✓ \(Classifier.label(for: member)) (PID \(member.pid)) beendet" : "✗ läuft noch: \(left)")
+            print(left.isEmpty ? "✓ Killed \(Classifier.label(for: member)) (PID \(member.pid))" : "✗ still running: \(left)")
             return left.isEmpty ? 0 : 1
         }
         let left = ProcessActions.terminate(root: task.pid, knownMembers: task.memberPids)
         if left.isEmpty {
-            print("✓ \(task.label) beendet (\(Format.processes(task.processCount)), \(Format.abbreviate(task.cwd)))")
+            print("✓ Killed \(task.label) (\(Format.processes(task.processCount)), \(Format.abbreviate(task.cwd)))")
             return 0
         }
-        err("✗ läuft noch: \(left.map(String.init).joined(separator: ", "))")
+        err("✗ still running: \(left.map(String.init).joined(separator: ", "))")
         return 1
     }
 
@@ -133,10 +133,10 @@ enum CLI {
         do {
             if rest.contains("--terminal") || rest.contains("-t") {
                 try ProcessActions.restartInTerminal(task, terminalBundleID: Settings.terminalBundleID)
-                print("✓ \(task.label) läuft jetzt im Terminal")
+                print("✓ \(task.label) is now running in a terminal")
             } else {
                 let pid = try ProcessActions.restartInBackground(task)
-                print("✓ \(task.label) neu gestartet (PID \(pid)) – Log: \(Format.abbreviate(ManagedLaunches.all()[pid]?.logPath ?? ""))")
+                print("✓ Restarted \(task.label) (PID \(pid)) – log: \(Format.abbreviate(ManagedLaunches.all()[pid]?.logPath ?? ""))")
             }
             Thread.sleep(forTimeInterval: 0.3)
             return 0
@@ -148,7 +148,7 @@ enum CLI {
 
     private static func open(_ rest: [String]) -> Int32 {
         guard let target = rest.first, let port = UInt16(target.trimmingCharacters(in: CharacterSet(charactersIn: ":"))) else {
-            err("Verwendung: pid open <port>")
+            err("Usage: pid open <port>")
             return 1
         }
         ProcessActions.openInBrowser(port: port)
@@ -162,7 +162,7 @@ enum CLI {
         let folder = (group?.isMisc == false ? group?.path : nil) ?? task.cwd
         do {
             try ProcessActions.openInEditor(folder, bundleID: Settings.editorBundleID)
-            print("✓ \(Format.abbreviate(folder)) in \(AppCatalog.name(for: Settings.editorBundleID)) geöffnet")
+            print("✓ Opened \(Format.abbreviate(folder)) in \(AppCatalog.name(for: Settings.editorBundleID))")
             Thread.sleep(forTimeInterval: 0.5)
             return 0
         } catch {
@@ -183,20 +183,20 @@ enum CLI {
         func d(_ s: String) -> String { tty ? "\u{1b}[38;5;\(Pal.dim)m\(s)\u{1b}[0m" : s }
         func a(_ s: String) -> String { tty ? "\u{1b}[1;38;5;\(Pal.accent)m\(s)\u{1b}[0m" : s }
         let rows: [(String, String, String)] = [
-            ("pid", "", "Live-TUI  (? zeigt alle Tasten)"),
-            ("pid ls", "l", "alle Dev-Prozesse  --json"),
-            ("pid kill <port|pid>", "k", "Prozessbaum beenden  -o nur dieser Prozess"),
-            ("pid restart <port|pid>", "r", "neu starten  -t sichtbar im Terminal"),
-            ("pid code <port|pid>", "c", "Worktree im Editor öffnen"),
-            ("pid open <port>", "o", "localhost:<port> im Browser"),
-            ("pid app", "a", "Menüleisten-App starten"),
+            ("pid", "", "live TUI  (? shows all keys)"),
+            ("pid ls", "l", "list all dev processes  --json"),
+            ("pid kill <port|pid>", "k", "kill the process tree  -o only this process"),
+            ("pid restart <port|pid>", "r", "restart  -t in a visible terminal"),
+            ("pid code <port|pid>", "c", "open the worktree in your editor"),
+            ("pid open <port>", "o", "open localhost:<port> in the browser"),
+            ("pid app", "a", "launch the menu bar app"),
         ]
-        var out = "\n  " + a("◆ pidstop") + d("  Boxenstopp für deine Dev-Prozesse") + "\n\n"
+        var out = "\n  " + a("◆ pidstop") + d("  a pit stop for your dev processes") + "\n\n"
         for (cmd, short, text) in rows {
             out += "  " + b(cmd.padding(toLength: 24, withPad: " ", startingAt: 0))
                 + a(short.padding(toLength: 3, withPad: " ", startingAt: 0)) + d(text) + "\n"
         }
-        out += "\n  " + d("z. B.") + "  pid k 3000   pid r 5173 -t   pid o 9002\n"
+        out += "\n  " + d("e.g.") + "  pid k 3000   pid r 5173 -t   pid o 9002\n"
         print(out)
     }
 }

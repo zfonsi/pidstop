@@ -73,8 +73,8 @@ struct StatsPanel {
         var title = Line()
         title.add("System", .fg(Pal.accent, bold: true))
         var caption = Line()
-        var facts = [info.chip, "\(info.coreKinds.count) Kerne"]
-        if let g = info.gpuCores { facts.append("\(g) GPU-Kerne") }
+        var facts = [info.chip, info.coreKinds.count == 1 ? "1 core" : "\(info.coreKinds.count) cores"]
+        if let g = info.gpuCores { facts.append(g == 1 ? "1 GPU core" : "\(g) GPU cores") }
         facts.append(Self.gigabytes(info.memory, digits: 0))
         caption.add(facts.joined(separator: " · "), .fg(Pal.muted))
         c.box(r, color: Pal.border + 3, title: title, caption: caption)
@@ -82,7 +82,7 @@ struct StatsPanel {
 
         let x0 = r.x + 3, iw = r.w - 6, bottom = r.y + r.h - 1
         guard let s = history.latest, !s.cores.isEmpty else {
-            c.text(x0, r.y + 2, "Messe …", .fg(Pal.muted))
+            c.text(x0, r.y + 2, "Measuring …", .fg(Pal.muted))
             return
         }
 
@@ -102,7 +102,7 @@ struct StatsPanel {
             if gpuSeries {
                 drawHistory(&c, right, name: "GPU", value: s.gpu ?? 0, values: history.series { $0.gpu ?? 0 }, colors: Colors.gpu)
             } else {
-                drawHistory(&c, right, name: "Speicher", value: s.memory.fraction, values: history.series(\.memory.fraction), colors: Colors.memory)
+                drawHistory(&c, right, name: "Memory", value: s.memory.fraction, values: history.series(\.memory.fraction), colors: Colors.memory)
             }
         } else {
             drawHistory(&c, Rect(x: x0, y: y, w: iw, h: boxH), name: "CPU", value: s.cpu, values: cpuValues, colors: Colors.heat)
@@ -128,15 +128,15 @@ struct StatsPanel {
         var left = Line()
         left.add(" ")
         left.add("esc", .fg(Pal.accent, bold: true))
-        left.add(" schließen ", .fg(Pal.muted))
+        left.add(" close ", .fg(Pal.muted))
         c.line(r.x + 2, y, left, max: left.width)
 
         guard let s = history.latest else { return }
         var right = Line()
-        right.add(" Last ", .fg(Pal.muted))
+        right.add(" Load ", .fg(Pal.muted))
         right.add(s.load.map { Self.decimal($0, digits: 1) }.joined(separator: " · "), .fg(Pal.text))
         if let boot = info.bootTime {
-            right.add("   Betriebszeit ", .fg(Pal.muted))
+            right.add("   Uptime ", .fg(Pal.muted))
             right.add(Format.uptimeShort(since: boot), .fg(Pal.text))
         }
         right.add(" ")
@@ -145,7 +145,7 @@ struct StatsPanel {
 
     private func drawMeters(_ c: inout Canvas, x: Int, y: Int, width: Int, _ s: SystemSample) {
         let labelW = 10, valueW = 9
-        let infoW = width >= 96 ? 36 : (width >= 72 ? 26 : 0)
+        let infoW = width >= 96 ? 39 : (width >= 72 ? 30 : 0)
         let legend = infoW >= 32
         let meterW = max(6, width - labelW - valueW - (infoW > 0 ? infoW + 3 : 0))
         let infoX = x + labelW + meterW + valueW + 3
@@ -159,7 +159,7 @@ struct StatsPanel {
 
         // CPU
         var cpuInfo = Line()
-        cpuInfo.add("Nutzer ", .fg(Pal.muted))
+        cpuInfo.add("User ", .fg(Pal.muted))
         cpuInfo.add(Self.percent(s.cpuUser), .fg(Pal.text))
         cpuInfo.add("   System ", .fg(Pal.muted))
         cpuInfo.add(Self.percent(s.cpuSystem), .fg(Pal.text))
@@ -171,7 +171,7 @@ struct StatsPanel {
         var gpuInfo = Line()
         if let mem = s.gpuMemory {
             gpuInfo.add(Self.gigabytes(mem, digits: 1), .fg(Pal.text))
-            gpuInfo.add(" Grafikspeicher", .fg(Pal.muted))
+            gpuInfo.add(" GPU memory", .fg(Pal.muted))
         }
         if let gpu = s.gpu {
             row(1, "GPU", value: Self.percent(gpu), valueColor: Self.color(Colors.gpu, gpu), info: gpuInfo) { c, mx, my in
@@ -179,25 +179,25 @@ struct StatsPanel {
             }
         } else {
             row(1, "GPU", value: "–", valueColor: Pal.muted, info: gpuInfo) { c, mx, my in
-                c.text(mx, my, "keine Auslastung verfügbar", .fg(Pal.muted), max: meterW)
+                c.text(mx, my, "usage not available", .fg(Pal.muted), max: meterW)
             }
         }
 
         // Memory, stacked like Activity Monitor: app · wired · compressed
         let m = s.memory
         let total = Double(max(1, m.total))
-        let pressure: (String, Int) = m.pressure >= 4 ? ("kritisch", Pal.red) : (m.pressure >= 2 ? ("erhöht", Pal.yellow) : ("normal", Pal.green))
+        let pressure: (String, Int) = m.pressure >= 4 ? ("critical", Pal.red) : (m.pressure >= 2 ? ("elevated", Pal.yellow) : ("normal", Pal.green))
         var memInfo = Line()
-        memInfo.add("von \(Self.gigabytes(m.total, digits: 0))", .fg(Pal.muted))
+        memInfo.add("of \(Self.gigabytes(m.total, digits: 0))", .fg(Pal.muted))
         if legend {
             memInfo.add("   ")
             memInfo.add("App", .fg(Colors.app))
             memInfo.add(" · ", .fg(Pal.faint))
             memInfo.add("Wired", .fg(Colors.wired))
             memInfo.add(" · ", .fg(Pal.faint))
-            memInfo.add("Kompr.", .fg(Colors.compressed))
+            memInfo.add("Compr.", .fg(Colors.compressed))
         }
-        row(2, "Speicher", value: Self.gigabytes(m.used, digits: 1), valueColor: pressure.1, info: memInfo) { c, mx, my in
+        row(2, "Memory", value: Self.gigabytes(m.used, digits: 1), valueColor: pressure.1, info: memInfo) { c, mx, my in
             c.stackedMeter(mx, my, width: meterW, segments: [
                 (Double(m.app) / total, Colors.app), (Double(m.wired) / total, Colors.wired), (Double(m.compressed) / total, Colors.compressed),
             ])
@@ -205,13 +205,13 @@ struct StatsPanel {
 
         // Network + memory pressure
         var pressureInfo = Line()
-        pressureInfo.add(legend ? "Speicherdruck " : "Druck ", .fg(Pal.muted))
+        pressureInfo.add(legend ? "Memory pressure " : "Pressure ", .fg(Pal.muted))
         pressureInfo.add(pressure.0, .fg(pressure.1, bold: m.pressure >= 2))
         if m.swapUsed > 0 {
             pressureInfo.add(legend ? "   Swap " : "  Swap ", .fg(Pal.muted))
             pressureInfo.add(Self.gigabytes(m.swapUsed, digits: 1), .fg(Pal.text))
         }
-        c.text(x, y + 3, "Netzwerk", .fg(255, bold: true))
+        c.text(x, y + 3, "Network", .fg(255, bold: true))
         var net = Line()
         net.add("↓ ", .fg(Pal.teal, bold: true))
         net.add(Self.rate(s.netIn).padded(12), .fg(Pal.text))
@@ -235,12 +235,12 @@ struct StatsPanel {
     /// `graphHeight` nil → compact meter lines instead of graphs.
     private func drawCores(_ c: inout Canvas, _ r: Rect, _ s: SystemSample, layout: Layout, graphHeight: Int?) {
         var title = Line()
-        title.add("Kerne", .fg(255, bold: true))
+        title.add("Cores", .fg(255, bold: true))
         var caption = Line()
         if info.performanceCores > 0 {
-            caption.add("\(info.performanceCores) Performance", .fg(Pal.accent))
+            caption.add("\(info.performanceCores) performance", .fg(Pal.accent))
             caption.add(" · ", .fg(Pal.muted))
-            caption.add("\(info.efficiencyCores) Effizienz", .fg(Pal.teal))
+            caption.add("\(info.efficiencyCores) efficiency", .fg(Pal.teal))
         }
         c.box(r, color: Pal.border, title: title, caption: caption)
 
@@ -270,10 +270,10 @@ struct StatsPanel {
         colors[max(0, min(colors.count - 1, Int(fraction * Double(colors.count))))]
     }
 
-    static func percent(_ v: Double) -> String { "\(Int((max(0, v) * 100).rounded())) %" }
+    static func percent(_ v: Double) -> String { "\(Int((max(0, v) * 100).rounded()))%" }
 
     static func decimal(_ v: Double, digits: Int) -> String {
-        String(format: "%.\(digits)f", v).replacingOccurrences(of: ".", with: ",")
+        String(format: "%.\(digits)f", v)
     }
 
     static func gigabytes(_ bytes: UInt64, digits: Int) -> String {

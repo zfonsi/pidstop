@@ -74,7 +74,7 @@ struct DevTask: Sendable, Identifiable {
 
 /// Git checkout (main repo or worktree) or plain folder the tasks run in.
 struct ProjectGroup: Sendable, Identifiable {
-    let path: String          // "" for the "Sonstige" bucket
+    let path: String          // "" for the "No project" bucket
     let title: String
     let branch: String?
     let isWorktree: Bool
@@ -93,8 +93,8 @@ enum GroupSort: String, CaseIterable, Sendable {
         switch self {
         case .nameAscending: return "Name A–Z"
         case .nameDescending: return "Name Z–A"
-        case .longestRunning: return "Längste Laufzeit zuerst"
-        case .newest: return "Zuletzt gestartet zuerst"
+        case .longestRunning: return "Longest running"
+        case .newest: return "Newest"
         }
     }
 
@@ -103,8 +103,8 @@ enum GroupSort: String, CaseIterable, Sendable {
         switch self {
         case .nameAscending: return "A–Z"
         case .nameDescending: return "Z–A"
-        case .longestRunning: return "älteste zuerst"
-        case .newest: return "neueste zuerst"
+        case .longestRunning: return "longest"
+        case .newest: return "newest"
         }
     }
 
@@ -133,7 +133,7 @@ extension ProjectGroup {
 }
 
 extension Array where Element == ProjectGroup {
-    /// "Ohne Projekt" always stays last. Time-based modes also order the tasks inside each project.
+    /// "No project" always stays last. Time-based modes also order the tasks inside each project.
     func sorted(by mode: GroupSort) -> [ProjectGroup] {
         let misc = filter(\.isMisc)
         var projects = filter { !$0.isMisc }

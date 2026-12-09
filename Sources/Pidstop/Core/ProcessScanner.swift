@@ -253,7 +253,7 @@ final class ProcessScanner: @unchecked Sendable {
                 make = { ProjectGroup(path: root, title: Classifier.baseName(root), branch: nil, isWorktree: false, worktreeName: nil, tasks: []) }
             } else {
                 key = ""
-                make = { ProjectGroup(path: "", title: "Ohne Projekt", branch: nil, isWorktree: false, worktreeName: nil, tasks: []) }
+                make = { ProjectGroup(path: "", title: "No project", branch: nil, isWorktree: false, worktreeName: nil, tasks: []) }
             }
             if groups[key] == nil { groups[key] = make() }
             groups[key]!.tasks.append(task)

@@ -61,13 +61,13 @@ struct SettingsPanel {
             return cycle(AppCatalog.installedTerminals, current: Settings.terminalBundleID, dir: dir, label: "Terminal") { Settings.terminalBundleID = $0 }
         case .sort:
             Settings.groupSort = dir > 0 ? Settings.groupSort.next : Settings.groupSort.previous
-            return .changed("Sortiert: \(Settings.groupSort.title)")
+            return .changed("Sort order: \(Settings.groupSort.title)")
         case .others:
             Settings.showOtherListeners.toggle()
-            return .changed("Weitere Listener " + (Settings.showOtherListeners ? "werden angezeigt" : "ausgeblendet"))
+            return .changed("Other listeners " + (Settings.showOtherListeners ? "shown" : "hidden"))
         case .agentTools:
             Settings.showAgentTools.toggle()
-            return .changed("Hilfsprozesse " + (Settings.showAgentTools ? "werden angezeigt" : "ausgeblendet"))
+            return .changed("Helper processes " + (Settings.showAgentTools ? "shown" : "hidden"))
         case .hidden:
             return .none
         }
@@ -77,7 +77,7 @@ struct SettingsPanel {
         guard case .hidden(let command) = items[selected] else { return adjust(1) }
         Settings.hiddenCommands.removeAll { $0 == command }
         reload()
-        return .changed("„\(Self.short(command, 40))“ wird wieder angezeigt")
+        return .changed("“\(Self.short(command, 40))” unhidden")
     }
 
     private func cycle(_ apps: [AppCatalog.Entry], current: String, dir: Int, label: String, set: (String) -> Void) -> Action {
@@ -102,24 +102,24 @@ struct SettingsPanel {
         let r = Rect(x: (c.width - w) / 2, y: max(1, (c.height - h) / 2), w: w, h: h)
         c.fill(r, bg: Pal.modalBg)
         var title = Line()
-        title.add("Einstellungen", .fg(Pal.accent, bold: true))
+        title.add("Settings", .fg(Pal.accent, bold: true))
         var caption = Line()
-        caption.add("gelten auch für die Menüleisten-App", .fg(Pal.muted))
+        caption.add("shared with the menu bar app", .fg(Pal.muted))
         c.box(r, color: Pal.border + 3, title: title, caption: caption)
 
         var keys = Line()
         keys.add(" ")
-        for (key, label) in [("esc", "schließen"), ("↑↓", "wählen"), ("← →", "ändern"), ("⏎", "umschalten / einblenden")] {
+        for (key, label) in [("esc", "close"), ("↑↓", "select"), ("← →", "change"), ("⏎", "toggle / unhide")] {
             keys.add(key, .fg(Pal.accent, bold: true))
             keys.add(" " + label + "  ", .fg(Pal.muted))
         }
         c.line(r.x + 2, r.y + r.h - 1, keys, max: r.w - 4)
 
         let x0 = r.x + 3, iw = r.w - 6, bottom = r.y + r.h - 1
-        let valueX = x0 + 30, descX = x0 + 52
+        let valueX = x0 + 20, descX = x0 + 49
         var y = r.y + 2
 
-        c.text(x0, y, "ALLGEMEIN", .fg(Pal.muted, bold: true))
+        c.text(x0, y, "GENERAL", .fg(Pal.muted, bold: true))
         y += 1
         for (i, item) in Self.general.enumerated() where y < bottom {
             let isSelected = i == selected
@@ -137,20 +137,20 @@ struct SettingsPanel {
         if y < bottom {
             var note = Line()
             note.add("Hotkey", .fg(Pal.muted))
-            note.add(Settings.hotkey.map { " \($0.display)" } ?? " aus", .fg(Pal.text))
-            note.add(" und „Beim Login starten“ stellst du in der Menüleisten-App ein.", .fg(Pal.muted))
+            note.add(Settings.hotkey.map { " \($0.display)" } ?? " off", .fg(Pal.text))
+            note.add(" and “Launch at login” are set in the menu bar app.", .fg(Pal.muted))
             c.line(x0 + 2, y, note, max: iw - 2)
             y += 2
         }
 
         let hidden = Settings.hiddenCommands
         guard y < bottom else { return }
-        c.text(x0, y, hidden.isEmpty ? "AUSGEBLENDETE BEFEHLE" : "AUSGEBLENDETE BEFEHLE (\(hidden.count))", .fg(Pal.muted, bold: true))
+        c.text(x0, y, hidden.isEmpty ? "HIDDEN COMMANDS" : "HIDDEN COMMANDS (\(hidden.count))", .fg(Pal.muted, bold: true))
         y += 1
         hiddenRows = max(1, bottom - y)
         let firstY = y
         guard !hidden.isEmpty else {
-            if y < bottom { c.text(x0 + 2, y, "Nichts ausgeblendet – H blendet den gewählten Befehl in der Liste aus.", .fg(Pal.muted), max: iw - 2) }
+            if y < bottom { c.text(x0 + 2, y, "Nothing hidden – press H in the list to hide the selected command.", .fg(Pal.muted), max: iw - 2) }
             return
         }
         // keep the selected command visible
@@ -165,7 +165,7 @@ struct SettingsPanel {
         for (j, command) in hidden.enumerated().dropFirst(scroll) where y < bottom {
             let isSelected = j == selHidden
             row(&c, x0: x0, y: y, width: iw, selected: isSelected)
-            let hint = isSelected ? "⏎ wieder einblenden" : ""
+            let hint = isSelected ? "⏎ unhide" : ""
             c.text(x0 + 2, y, Self.short(command, iw - 4 - hint.count - 2), .fg(isSelected ? 255 : Pal.dim))
             if isSelected { c.text(x0 + iw - hint.count, y, hint, .fg(Pal.accent, bold: true)) }
             y += 1
@@ -181,20 +181,20 @@ struct SettingsPanel {
     }
 
     private func describe(_ item: Item) -> (String, String, Style, String) {
-        func onOff(_ on: Bool) -> (String, Style) { on ? ("● an", .fg(Pal.green, bold: true)) : ("○ aus", .fg(Pal.muted)) }
+        func onOff(_ on: Bool) -> (String, Style) { on ? ("● on", .fg(Pal.green, bold: true)) : ("○ off", .fg(Pal.muted)) }
         switch item {
         case .editor:
-            return ("Editor", AppCatalog.name(for: Settings.editorBundleID), .fg(255, bold: true), "für e und code .")
+            return ("Editor", AppCatalog.name(for: Settings.editorBundleID), .fg(255, bold: true), "for e and code .")
         case .terminal:
-            return ("Terminal", AppCatalog.name(for: Settings.terminalBundleID), .fg(255, bold: true), "für t, R und Logs")
+            return ("Terminal", AppCatalog.name(for: Settings.terminalBundleID), .fg(255, bold: true), "for t, R and logs")
         case .sort:
-            return ("Sortierung", Settings.groupSort.title, .fg(255, bold: true), "wie s in der Liste")
+            return ("Sort order", Settings.groupSort.title, .fg(255, bold: true), "same as s in the list")
         case .others:
             let (v, st) = onOff(Settings.showOtherListeners)
-            return ("Weitere Listener", v, st, "Apps mit offenen Ports")
+            return ("Other listeners", v, st, "apps with open ports")
         case .agentTools:
             let (v, st) = onOff(Settings.showAgentTools)
-            return ("Hilfsprozesse", v, st, "MCP-Server & Editor-Tools ohne Port")
+            return ("Helper processes", v, st, "MCP servers & editor tools without a port")
         case .hidden(let cmd):
             return (cmd, "", .plain, "")
         }

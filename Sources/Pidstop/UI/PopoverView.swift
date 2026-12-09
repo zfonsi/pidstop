@@ -84,15 +84,15 @@ struct MainPane: View {
             if store.snapshot.groups.count > 1 {
                 SortMenu()
                 IconButton(systemName: store.allGroupsCollapsed ? "rectangle.expand.vertical" : "rectangle.compress.vertical",
-                           help: store.allGroupsCollapsed ? "Alle Projekte aufklappen" : "Alle Projekte einklappen") {
+                           help: store.allGroupsCollapsed ? "Expand all projects" : "Collapse all projects") {
                     withAnimation(.spring(duration: 0.3)) { store.toggleAllGroups() }
                 }
             }
-            IconButton(systemName: "arrow.clockwise", help: "Aktualisieren (⌘R)") { store.refresh() }
+            IconButton(systemName: "arrow.clockwise", help: "Refresh (⌘R)") { store.refresh() }
                 .rotationEffect(.degrees(store.isScanning ? 180 : 0))
                 .animation(.easeInOut(duration: 0.35), value: store.isScanning)
                 .keyboardShortcut("r", modifiers: .command)
-            IconButton(systemName: "gearshape", help: "Einstellungen (⌘,)") { store.showingSettings = true }
+            IconButton(systemName: "gearshape", help: "Settings (⌘,)") { store.showingSettings = true }
                 .keyboardShortcut(",", modifiers: .command)
         }
         .padding(.horizontal, 12)
@@ -103,16 +103,17 @@ struct MainPane: View {
     private var summary: some View {
         let s = store.snapshot
         let orphans = s.tasks.filter { $0.launcher == .orphan }.count
+        let ports = s.portCount == 1 ? "port" : "ports"
         return HStack(spacing: 0) {
-            Text("\(s.taskCount) laufen · \(s.portCount) Ports").foregroundStyle(.secondary)
-            if orphans > 0 { Text(" · \(orphans) verwaist").foregroundStyle(.orange) }
+            Text("\(s.taskCount) running · \(s.portCount) \(ports)").foregroundStyle(.secondary)
+            if orphans > 0 { Text(" · \(orphans) orphaned").foregroundStyle(.orange) }
         }
     }
 
     private var searchField: some View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
-            TextField("Projekt, Branch, Port, Befehl …", text: $store.search)
+            TextField("Project, branch, port, command…", text: $store.search)
                 .textFieldStyle(.plain)
                 .font(.system(size: 12))
                 .focused($searchFocused)
@@ -149,7 +150,9 @@ struct MainPane: View {
                 OthersCard(others: others)
             }
             if store.snapshot.hiddenCount > 0 && store.search.isEmpty {
-                Text("\(store.snapshot.hiddenCount) Hilfsprozesse (MCP-Server, Editor-Tools, Git-Hooks) ausgeblendet")
+                let hidden = store.snapshot.hiddenCount
+                let noun = hidden == 1 ? "helper process" : "helper processes"
+                Text("\(hidden) \(noun) (MCP servers, editor tools, git hooks) hidden")
                     .font(.system(size: 10))
                     .foregroundStyle(.tertiary)
                     .frame(maxWidth: .infinity)
@@ -166,23 +169,23 @@ struct MainPane: View {
                 ProgressView().controlSize(.small)
                 Text(busy).font(.system(size: 11)).foregroundStyle(.secondary)
             } else if store.selection != nil {
-                KeyHints(items: [("↑↓", "wählen"), ("o", "öffnen"), ("e", "Editor"), ("r", "Neustart"),
-                                 ("x", "beenden"), ("esc", "schließen")])
+                KeyHints(items: [("↑↓", "select"), ("o", "open"), ("e", "editor"), ("r", "restart"),
+                                 ("x", "kill"), ("esc", "close")])
             } else {
                 if let hotkey = store.hotkey {
-                    Text("\(hotkey.display) öffnet Pidstop · ↓ für Tastatursteuerung")
+                    Text("\(hotkey.display) opens Pidstop · ↓ for keyboard control")
                         .font(.system(size: 10.5))
                         .foregroundStyle(.tertiary)
                 }
             }
             Spacer()
             if store.snapshot.taskCount > 0 {
-                ConfirmButton(systemName: "stop.circle", help: "Alle Dev-Prozesse beenden",
-                              title: "Alle beenden", confirmTitle: "Wirklich alle \(store.snapshot.taskCount)?") {
+                ConfirmButton(systemName: "stop.circle", help: "Kill all dev processes",
+                              title: "Kill All", confirmTitle: "Kill all \(store.snapshot.taskCount)?") {
                     store.killAllTasks()
                 }
             }
-            IconButton(systemName: "power", help: "Pidstop beenden (⌘Q)", hoverTint: .red) { NSApp.terminate(nil) }
+            IconButton(systemName: "power", help: "Quit Pidstop (⌘Q)", hoverTint: .red) { NSApp.terminate(nil) }
                 .keyboardShortcut("q", modifiers: .command)
         }
         .padding(.horizontal, 12)
@@ -203,12 +206,12 @@ struct KillConfirmBar: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(request.title).font(.system(size: 12, weight: .semibold)).lineLimit(1)
                 Text(request.detail).font(.system(size: 10.5)).foregroundStyle(.secondary).lineLimit(1)
-                Text("← → wählen · ⏎ bestätigen · y sofort · esc abbrechen")
+                Text("← → select · ⏎ confirm · y kill now · esc cancel")
                     .font(.system(size: 9.5)).foregroundStyle(.tertiary)
             }
             Spacer(minLength: 8)
-            choice("Beenden", index: 0) { store.confirmKill() }
-            choice("Abbrechen", index: 1) { store.cancelKill() }
+            choice("Kill", index: 0) { store.confirmKill() }
+            choice("Cancel", index: 1) { store.cancelKill() }
         }
         .padding(10)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.red.opacity(0.09)))
@@ -231,7 +234,7 @@ struct KillConfirmBar: View {
     }
 }
 
-/// "↑↓ wählen  ⏎ auf/zu …" in the footer while navigating with the keyboard.
+/// "↑↓ select  ⏎ expand/collapse …" in the footer while navigating with the keyboard.
 struct KeyHints: View {
     let items: [(String, String)]
 
@@ -256,7 +259,7 @@ struct SortMenu: View {
 
     var body: some View {
         Menu {
-            Picker("Projekte sortieren", selection: $store.groupSort) {
+            Picker("Sort Projects", selection: $store.groupSort) {
                 ForEach(GroupSort.allCases, id: \.self) { mode in
                     Text(mode.title).tag(mode)
                 }
@@ -274,7 +277,7 @@ struct SortMenu: View {
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("Sortiert: \(store.groupSort.title)")
+        .help("Sort: \(store.groupSort.title)")
         .onHover { hovering = $0 }
     }
 }
@@ -331,7 +334,7 @@ struct GroupCard: View {
                         if collapsed {
                             Text("\(group.tasks.count)").font(.system(size: 10, weight: .bold)).foregroundStyle(.secondary)
                                 .padding(.horizontal, 5).background(Capsule().fill(Color.primary.opacity(0.08)))
-                                .help("\(group.tasks.count) eingeklappt")
+                                .help(group.tasks.count == 1 ? "1 entry collapsed" : "\(group.tasks.count) entries collapsed")
                         }
                     }
                     if !group.isMisc {
@@ -346,7 +349,7 @@ struct GroupCard: View {
             }
             .contentShape(Rectangle())
             .onTapGesture { withAnimation(.spring(duration: 0.25)) { store.toggleGroup(group.id) } }
-            .help(collapsed ? "Aufklappen" : "Einklappen")
+            .help(collapsed ? "Expand" : "Collapse")
 
             Spacer(minLength: 4)
 
@@ -357,13 +360,13 @@ struct GroupCard: View {
                 HStack(spacing: 0) {
                     if !group.isMisc {
                         AppIconButton(bundleID: store.terminalBundleID,
-                                      help: "Im \(AppCatalog.name(for: store.terminalBundleID)) öffnen") {
+                                      help: "Open in \(AppCatalog.name(for: store.terminalBundleID))") {
                             store.openTerminal(group.path)
                         }
-                        IconButton(systemName: "folder", help: "Im Finder zeigen") { store.reveal(group.path) }
+                        IconButton(systemName: "folder", help: "Show in Finder") { store.reveal(group.path) }
                     }
                     if group.tasks.count > 1 {
-                        ConfirmButton(systemName: "stop.circle", help: "Alle \(group.tasks.count) Prozessbäume hier beenden") {
+                        ConfirmButton(systemName: "stop.circle", help: "Kill all \(group.tasks.count) process trees here") {
                             store.kill(group: group)
                         }
                     }
@@ -372,7 +375,7 @@ struct GroupCard: View {
                 .allowsHitTesting(hovering || selected)
                 if !group.isMisc {
                     AppIconButton(bundleID: store.editorBundleID,
-                                  help: "In \(AppCatalog.name(for: store.editorBundleID)) öffnen (code .)") {
+                                  help: "Open in \(AppCatalog.name(for: store.editorBundleID)) (code .)") {
                         store.openEditor(group.path)
                     }
                 }
@@ -385,10 +388,10 @@ struct GroupCard: View {
         .animation(.easeOut(duration: 0.12), value: hovering)
         .contextMenu {
             if !group.isMisc {
-                Button("Pfad kopieren") { store.copy(group.path, label: "Pfad") }
-                if let b = group.branch { Button("Branch kopieren") { store.copy(b, label: "Branch") } }
+                Button("Copy Path") { store.copy(group.path, label: "Path") }
+                if let b = group.branch { Button("Copy Branch") { store.copy(b, label: "Branch") } }
             }
-            Button(collapsed ? "Aufklappen" : "Zuklappen") { store.toggleGroup(group.id) }
+            Button(collapsed ? "Expand" : "Collapse") { store.toggleGroup(group.id) }
         }
     }
 }
@@ -490,7 +493,7 @@ struct TaskRow: View {
         HStack(spacing: 6) {
             LauncherBadge(launcher: task.launcher)
             if task.cwdMissing {
-                Pill(text: "Ordner gelöscht", systemName: "trash.fill", tint: .red)
+                Pill(text: "Folder deleted", systemName: "trash.fill", tint: .red)
             }
             Text(metaText)
                 .font(.system(size: 10.5))
@@ -532,11 +535,11 @@ struct TaskRow: View {
 
     private var actions: some View {
         HStack(spacing: 0) {
-            IconButton(systemName: "arrow.clockwise", help: "Neu starten (im Hintergrund, Ausgabe → Log)", hoverTint: .accentColor) {
+            IconButton(systemName: "arrow.clockwise", help: "Restart (in background, output → log)", hoverTint: .accentColor) {
                 store.restart(task)
             }
             .disabled(task.cwdMissing)
-            IconButton(systemName: "stop.fill", help: "Beenden (ganzer Prozessbaum, \(Format.processes(task.processCount)))", hoverTint: .red, size: 11) {
+            IconButton(systemName: "stop.fill", help: "Kill (whole process tree, \(Format.processes(task.processCount)))", hoverTint: .red, size: 11) {
                 store.kill(task)
             }
             Menu { menuItems } label: {
@@ -549,30 +552,30 @@ struct TaskRow: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .help("Mehr")
+            .help("More")
         }
     }
 
     @ViewBuilder
     private var menuItems: some View {
-        Button("In \(AppCatalog.name(for: store.editorBundleID)) öffnen") { store.openEditor(task.cwd) }
-        Button("Im \(AppCatalog.name(for: store.terminalBundleID)) öffnen") { store.openTerminal(task.cwd) }
+        Button("Open in \(AppCatalog.name(for: store.editorBundleID))") { store.openEditor(task.cwd) }
+        Button("Open in \(AppCatalog.name(for: store.terminalBundleID))") { store.openTerminal(task.cwd) }
         Divider()
-        Button("Neu starten") { store.restart(task) }
-        Button("Im Terminal neu starten (Live-Ausgabe)") { store.restartInTerminal(task) }
-        if let log = task.logPath { Button("Ausgabe ansehen (l)") { store.openLog(log) } }
-        Button("Beenden") { store.kill(task) }
+        Button("Restart") { store.restart(task) }
+        Button("Restart in Terminal (Live Output)") { store.restartInTerminal(task) }
+        if let log = task.logPath { Button("View Output (l)") { store.openLog(log) } }
+        Button("Kill") { store.kill(task) }
         Divider()
-        Button("Befehl kopieren") { store.copy(task.root.commandLine, label: "Befehl") }
-        Button("PID kopieren") { store.copy(String(task.pid), label: "PID") }
-        Button("Pfad kopieren") { store.copy(task.cwd, label: "Pfad") }
+        Button("Copy Command") { store.copy(task.root.commandLine, label: "Command") }
+        Button("Copy PID") { store.copy(String(task.pid), label: "PID") }
+        Button("Copy Path") { store.copy(task.cwd, label: "Path") }
         if !task.children.isEmpty {
-            Button(expanded ? "Unterprozesse ausblenden" : "Unterprozesse zeigen (\(task.children.count))") {
+            Button(expanded ? "Hide Subprocesses" : "Show Subprocesses (\(task.children.count))") {
                 store.toggleExpanded(task.id)
             }
         }
         Divider()
-        Button("Diesen Befehl immer ausblenden") { store.hide(task) }
+        Button("Always Hide This Command") { store.hide(task) }
     }
 }
 
@@ -624,7 +627,7 @@ struct ChildRow: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help("Nur diesen Prozess beenden")
+                .help("Kill only this process")
             }
         }
         .padding(.horizontal, 4)
@@ -654,8 +657,8 @@ struct OthersCard: View {
                         .frame(width: 28, height: 28)
                         .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.07)))
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Weitere Listener").font(.system(size: 13, weight: .bold))
-                        Text("Apps & Hilfsprozesse mit offenen Ports").font(.system(size: 10.5)).foregroundStyle(.secondary)
+                        Text("Other listeners").font(.system(size: 13, weight: .bold))
+                        Text("Apps & helper processes with open ports").font(.system(size: 10.5)).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Text("\(others.count)").font(.system(size: 11, weight: .bold)).foregroundStyle(.secondary)
@@ -717,7 +720,7 @@ struct OtherRow: View {
             if let busy = store.busy["other/\(other.id)"] {
                 ProgressView().controlSize(.small).help(busy)
             } else {
-                ConfirmButton(systemName: "stop.fill", help: "\(other.name) beenden") { store.kill(other: other) }
+                ConfirmButton(systemName: "stop.fill", help: "Kill \(other.name)") { store.kill(other: other) }
             }
         }
         .padding(.horizontal, 12)
@@ -752,15 +755,15 @@ struct EmptyState: View {
         VStack(spacing: 8) {
             if !hasData {
                 ProgressView().controlSize(.small)
-                Text("Scanne Prozesse …").font(.system(size: 12)).foregroundStyle(.secondary)
+                Text("Scanning processes…").font(.system(size: 12)).foregroundStyle(.secondary)
             } else {
                 Image(systemName: searching ? "magnifyingglass" : "checkmark.seal.fill")
                     .font(.system(size: 28))
                     .foregroundStyle(searching ? Color.secondary : Color.green)
-                Text(searching ? "Nichts gefunden" : "Alles ruhig – keine Dev-Prozesse")
+                Text(searching ? "No matches" : "All quiet – no dev processes")
                     .font(.system(size: 13, weight: .semibold))
                 if !searching {
-                    Text("Sobald irgendwo ein Dev-Server läuft, taucht er hier auf.")
+                    Text("As soon as a dev server starts, it shows up here.")
                         .font(.system(size: 11)).foregroundStyle(.secondary)
                 }
             }

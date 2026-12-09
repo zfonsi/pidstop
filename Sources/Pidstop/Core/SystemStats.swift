@@ -60,7 +60,7 @@ struct SystemInfo: Sendable {
         switch kind {
         case .performance: return "P\(number)"
         case .efficiency: return "E\(number)"
-        case .unknown: return "K\(index + 1)"
+        case .unknown: return "C\(index + 1)"
         }
     }
 

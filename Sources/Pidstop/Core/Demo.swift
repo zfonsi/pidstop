@@ -89,7 +89,7 @@ enum Demo {
             ProjectGroup(path: blog, title: "website", branch: "main", isWorktree: false, worktreeName: nil, tasks: [blogTask]),
             ProjectGroup(path: api, title: "billing-service", branch: "fix/invoice-rounding", isWorktree: false, worktreeName: nil, tasks: [apiTask]),
             ProjectGroup(path: mobile, title: "tablebook-mobile", branch: "release/2.4", isWorktree: false, worktreeName: nil, tasks: [expoTask]),
-            ProjectGroup(path: "", title: "Sonstige", branch: nil, isWorktree: false, worktreeName: nil, tasks: [ngrokTask]),
+            ProjectGroup(path: "", title: "No project", branch: nil, isWorktree: false, worktreeName: nil, tasks: [ngrokTask]),
         ]
         let docker = proc(["/Applications/Docker.app/Contents/MacOS/com.docker.backend"], cwd: "/", ports: [5433], age: 9 * 86_400, mb: 310)
         snap.others = [OtherListener(name: "Docker", bundlePath: "/Applications/Docker.app", pids: [docker.pid],
