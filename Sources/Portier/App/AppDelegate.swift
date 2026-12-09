@@ -1,0 +1,152 @@
+import AppKit
+import Combine
+import SwiftUI
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
+    private var statusItem: NSStatusItem!
+    private let popover = NSPopover()
+    private var store: AppStore!
+    private var cancellables = Set<AnyCancellable>()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        MainActor.assumeIsolated { setUp() }
+    }
+
+    @MainActor
+    private func setUp() {
+        store = AppStore()
+
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        if let button = statusItem.button {
+            let image = NSImage(systemSymbolName: "square.stack.3d.up.fill", accessibilityDescription: "Portier")
+            image?.isTemplate = true
+            button.image = image
+            button.imagePosition = .imageLeading
+            button.target = self
+            button.action = #selector(statusItemClicked(_:))
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        }
+
+        let hosting = NSHostingController(rootView: PopoverView().environmentObject(store))
+        hosting.sizingOptions = [.preferredContentSize]
+        popover.contentViewController = hosting
+        popover.behavior = .transient
+        popover.animates = true
+        popover.delegate = self
+
+        store.closePopover = { [weak self] in self?.popover.performClose(nil) }
+        store.$snapshot
+            .receive(on: RunLoop.main)
+            .sink { [weak self] snap in self?.updateButton(snap) }
+            .store(in: &cancellables)
+        store.start()
+
+        if CommandLine.arguments.contains("--window") { showDebugWindow() }
+        if let idx = CommandLine.arguments.firstIndex(of: "--snapshot"), idx + 1 < CommandLine.arguments.count {
+            renderSnapshot(to: CommandLine.arguments[idx + 1])
+        }
+    }
+
+    /// Dev aid: renders the popover UI into a PNG (no screen-recording permission needed), then quits.
+    /// Extra flags: --expand-first, --settings, --dark
+    @MainActor
+    private func renderSnapshot(to path: String) {
+        let args = CommandLine.arguments
+        if args.contains("--dark") { NSApp.appearance = NSAppearance(named: .darkAqua) }
+        showDebugWindow()
+        debugWindow?.setFrameOrigin(NSPoint(x: -4000, y: -4000))
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [self] in
+            if args.contains("--expand-first"), let first = store.snapshot.tasks.first(where: { !$0.children.isEmpty }) {
+                store.expanded.insert(first.id)
+            }
+            if args.contains("--others") { store.othersExpanded = true }
+            if args.contains("--settings") { store.showingSettings = true }
+            if let i = args.firstIndex(of: "--search"), i + 1 < args.count { store.search = args[i + 1] }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [self] in
+                guard let window = debugWindow, let view = window.contentView?.superview ?? window.contentView else { exit(1) }
+                view.layoutSubtreeIfNeeded()
+                view.displayIfNeeded()
+                let scale = window.backingScaleFactor
+                let size = view.bounds.size
+                guard let layer = view.layer,
+                      let ctx = CGContext(data: nil, width: Int(size.width * scale), height: Int(size.height * scale),
+                                          bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { exit(1) }
+                ctx.scaleBy(x: scale, y: scale)
+                ctx.setFillColor(NSColor.windowBackgroundColor.cgColor)
+                ctx.fill(CGRect(origin: .zero, size: size))
+                layer.render(in: ctx)
+                if let image = ctx.makeImage() {
+                    let rep = NSBitmapImageRep(cgImage: image)
+                    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+                }
+                print("window frame: \(window.frame)")
+                exit(0)
+            }
+        }
+    }
+
+    /// Dev aid: the popover content in a normal window (for screenshots / UI work).
+    private var debugWindow: NSWindow?
+    @MainActor
+    private func showDebugWindow() {
+        let hosting = NSHostingController(rootView: PopoverView().environmentObject(store))
+        hosting.sizingOptions = [.preferredContentSize]
+        let window = NSWindow(contentViewController: hosting)
+        window.title = "Portier"
+        window.styleMask = [.titled, .closable, .fullSizeContentView]
+        window.titlebarAppearsTransparent = true
+        window.isReleasedWhenClosed = false
+        window.center()
+        window.orderFrontRegardless()
+        debugWindow = window
+        store.isVisible = true
+    }
+
+    private func updateButton(_ snap: Snapshot) {
+        guard let button = statusItem.button else { return }
+        let count = snap.taskCount
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+        button.attributedTitle = NSAttributedString(string: count > 0 ? " \(count)" : "", attributes: [.font: font])
+        button.toolTip = count == 1 ? "1 Dev-Prozess läuft" : "\(count) Dev-Prozesse laufen"
+    }
+
+    @objc private func statusItemClicked(_ sender: NSStatusBarButton) {
+        if NSApp.currentEvent?.type == .rightMouseUp {
+            showContextMenu()
+            return
+        }
+        if popover.isShown {
+            popover.performClose(sender)
+        } else {
+            MainActor.assumeIsolated {
+                store.isVisible = true
+                store.refresh()
+            }
+            NSApp.activate(ignoringOtherApps: true)
+            popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
+            popover.contentViewController?.view.window?.makeKey()
+        }
+    }
+
+    private func showContextMenu() {
+        let menu = NSMenu()
+        menu.addItem(withTitle: "Aktualisieren", action: #selector(refreshNow), keyEquivalent: "r").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Portier beenden", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        statusItem.menu = menu
+        statusItem.button?.performClick(nil)
+        statusItem.menu = nil
+    }
+
+    @objc private func refreshNow() {
+        MainActor.assumeIsolated { store.refresh() }
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        MainActor.assumeIsolated {
+            store.isVisible = false
+            store.search = ""
+        }
+    }
+}
