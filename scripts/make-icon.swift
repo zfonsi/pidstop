@@ -55,25 +55,79 @@ func render(_ px: Int) -> Data? {
         NSBezierPath(roundedRect: line, xRadius: h / 2, yRadius: h / 2).fill()
     }
 
-    // The stopwatch.
-    let config = NSImage.SymbolConfiguration(pointSize: size * 0.38, weight: .bold)
-        .applying(.init(paletteColors: [.white]))
-    if let symbol = NSImage(systemSymbolName: "stopwatch", accessibilityDescription: nil)?
-        .withSymbolConfiguration(config) {
-        NSGraphicsContext.saveGraphicsState()
-        let glow = NSShadow()
-        glow.shadowColor = color(0x8A1410, 0.45)
-        glow.shadowBlurRadius = size * 0.03
-        glow.shadowOffset = NSSize(width: 0, height: -size * 0.012)
-        glow.set()
-        let s = symbol.size
-        symbol.draw(in: NSRect(x: rect.midX - s.width / 2 + size * 0.06, y: rect.midY - s.height / 2,
-                               width: s.width, height: s.height))
-        NSGraphicsContext.restoreGraphicsState()
-    }
+    // The stopwatch, drawn by hand (SF Symbols may not be used in app icons).
+    // Same geometry as the menu bar icon in Sources/Pidstop/UI/MenuBarIcon.swift; keep the two in sync.
+    NSGraphicsContext.saveGraphicsState()
+    let glow = NSShadow()
+    glow.shadowColor = color(0x8A1410, 0.45)
+    glow.shadowBlurRadius = size * 0.03
+    glow.shadowOffset = NSSize(width: 0, height: -size * 0.012)
+    glow.set()
+    // One transparency layer so the shadow falls from the whole watch, not from each part.
+    let cg = NSGraphicsContext.current!.cgContext
+    cg.beginTransparencyLayer(auxiliaryInfo: nil)
+    drawStopwatch(center: NSPoint(x: rect.midX + size * 0.06, y: rect.midY - size * 0.025), size: size)
+    cg.endTransparencyLayer()
+    NSGraphicsContext.restoreGraphicsState()
 
     NSGraphicsContext.restoreGraphicsState()
     return rep.representation(using: .png, properties: [:])
+}
+
+func drawStopwatch(center c: NSPoint, size: CGFloat) {
+    let radius = size * 0.175   // centre line of the case ring
+    let ring = size * 0.05
+    let outer = radius + ring / 2
+
+    // Draws a rounded bar that starts inside the ring and sticks out in direction `degrees` (0 = 12 o'clock).
+    func knob(_ degrees: CGFloat, width: CGFloat, length: CGFloat) {
+        let t = NSAffineTransform()
+        t.translateX(by: c.x, yBy: c.y)
+        t.rotate(byDegrees: -degrees)
+        let bar = NSBezierPath(roundedRect: NSRect(x: -width / 2, y: outer - ring / 2, width: width,
+                                                   height: length + ring / 2),
+                               xRadius: width / 2, yRadius: width / 2)
+        bar.transform(using: t as AffineTransform)
+        bar.fill()
+    }
+
+    NSColor.white.setFill()
+    NSColor.white.setStroke()
+
+    // Crown: a stem with a wide cap on top.
+    knob(0, width: size * 0.045, length: size * 0.05)
+    let capH = size * 0.045
+    let cap = NSRect(x: c.x - size * 0.07, y: c.y + outer + size * 0.035, width: size * 0.14, height: capH)
+    NSBezierPath(roundedRect: cap, xRadius: capH / 2, yRadius: capH / 2).fill()
+    // Lap pusher at half past one.
+    knob(45, width: size * 0.04, length: size * 0.035)
+
+    // Case.
+    let body = NSBezierPath(ovalIn: NSRect(x: c.x - radius, y: c.y - radius, width: radius * 2, height: radius * 2))
+    body.lineWidth = ring
+    body.stroke()
+
+    // Elapsed time: a translucent wedge from 12 o'clock to the hand.
+    let handAngle: CGFloat = 30   // math degrees: 2 o'clock
+    let face = radius - ring / 2 - size * 0.022
+    let wedge = NSBezierPath()
+    wedge.move(to: c)
+    wedge.appendArc(withCenter: c, radius: face, startAngle: 90, endAngle: handAngle, clockwise: true)
+    wedge.close()
+    NSColor.white.withAlphaComponent(0.4).setFill()
+    wedge.fill()
+
+    // Hand and hub.
+    NSColor.white.setFill()
+    let hand = NSBezierPath()
+    hand.move(to: c)
+    let rad = handAngle * .pi / 180
+    hand.line(to: NSPoint(x: c.x + cos(rad) * face * 0.92, y: c.y + sin(rad) * face * 0.92))
+    hand.lineWidth = size * 0.038
+    hand.lineCapStyle = .round
+    hand.stroke()
+    let hub = size * 0.036
+    NSBezierPath(ovalIn: NSRect(x: c.x - hub, y: c.y - hub, width: hub * 2, height: hub * 2)).fill()
 }
 
 for base in [16, 32, 128, 256, 512] {

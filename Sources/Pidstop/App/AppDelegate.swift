@@ -21,10 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
-            let image = NSImage(systemSymbolName: "stopwatch", accessibilityDescription: "Pidstop")?
-                .withSymbolConfiguration(.init(pointSize: 14, weight: .semibold))
-            image?.isTemplate = true
-            button.image = image
+            button.image = MenuBarIcon.make()
             button.imagePosition = .imageLeading
             button.target = self
             button.action = #selector(statusItemClicked(_:))
